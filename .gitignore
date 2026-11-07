@@ -1,0 +1,8 @@
+.env
+.env.local
+.env.*.local
+.vercel
+node_modules
+__pycache__
+.DS_Store
+outputs

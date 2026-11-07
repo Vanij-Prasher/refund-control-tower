@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refund control tower</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mut:#667085;--line:#e3e7ed;--brand:#1f4fd8;--crit:#c0392b;--high:#e67e22;--med:#b7950b;--ok:#1e8e5a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+.sub{color:var(--mut);font-size:12.5px}
+.chip{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fafbfc}
+.chip.on{background:#e8f6ee;border-color:#bfe3cf;color:#17653f}
+nav{display:flex;gap:4px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
+nav button.active{color:var(--brand);border-color:var(--brand);font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 60px}
+.tab{display:none}.tab.active{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font-size:26px;margin:2px 0}
+.kpi span{color:var(--mut);font-size:12.5px}
+h2{font-size:14px;margin:0 0 10px}
+table{border-collapse:collapse;width:100%}
+td:nth-child(1),td:nth-child(3){white-space:nowrap}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600;position:sticky;top:0;background:#fff}
+.scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.Critical{background:#fbe9e7;color:var(--crit)}.High{background:#fdf0e1;color:#b35a00}.Medium{background:#fbf5d9;color:#7d6608}
+.bar{height:8px;border-radius:4px;background:#d9e2f5;display:inline-block;vertical-align:middle}
+.bar.r{background:#e8b4ad}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px;align-items:center}
+select,input,textarea{font:inherit;padding:7px 9px;border:1px solid #cfd6df;border-radius:8px;background:#fff;color:var(--ink)}
+textarea{width:100%;resize:vertical}
+button.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer}
+button.btn.ghost{background:#fff;color:var(--brand)}
+button.btn:disabled{opacity:.55;cursor:wait}
+button.link{border:0;background:none;color:var(--brand);cursor:pointer;font:inherit;padding:0}
+.grid2{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 10px;margin:0}
+.kv dt{color:var(--mut)}.kv dd{margin:0}
+.tag{display:inline-block;background:#eef2fb;color:#2a3f7a;border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12px}
+.warn{background:#fff7e6;border:1px solid #f3d9a4;color:#7a5200;padding:8px 10px;border-radius:8px;margin:10px 0}
+.note{color:var(--mut);font-size:12.5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mode{font-size:12px;color:var(--mut)}
+.samples button{margin:0 6px 6px 0}
+.hide{display:none}
+.upload{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:#f0f4ff;border-bottom:1px solid var(--line)}
+.upload .ok{color:#17653f}.upload .bad{color:var(--crit)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Refund control tower</h1><div class="sub">BharatTrip take-home prototype · data snapshot <span id="snap">…</span></div></div>
+  <div class="chip" id="aichip">checking AI…</div>
+</header>
+<nav id="nav">
+  <button data-tab="t1" class="active">Exceptions</button>
+  <button data-tab="t2">Intake agent</button>
+  <button data-tab="t3">Update drafter</button>
+</nav>
+<div class="upload">
+  <label style="margin:0;color:var(--ink)"><b>1.</b> Upload the refund workbook (.xlsx)</label>
+  <input type="file" id="file" accept=".xlsx,.xlsm">
+  <button class="btn ghost" id="sample">Use sample data</button>
+  <label style="margin:0 0 0 8px">As of</label><input type="date" id="snapIn" title="Leave empty to use the latest request date in the file">
+  <span id="upStatus" class="note">Your file is read inside your browser and is not uploaded anywhere.</span>
+</div>
+<main>
+<section id="t1" class="tab active">
+  <div class="card" id="empty"><h2>No data yet</h2><div class="note">Upload your refund workbook above, or click "Use sample data", to see the exceptions, try the intake agent and draft agent updates.</div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card" style="margin-bottom:14px">
+    <h2>What changed month by month</h2>
+    <table id="monthly"></table>
+    <div class="note" style="margin-top:6px">Compare new requests with escalations, and with how many "Closed" tickets never reached Finance.</div>
+    <div class="note" id="qnote" style="margin-top:4px"></div>
+  </div>
+  <div class="filters">
+    <select id="fIssue"></select><select id="fSev"></select><select id="fOwner"></select>
+    <input id="fSearch" placeholder="Search ticket, agent, route…" style="min-width:220px">
+    <span class="note" id="count"></span>
+    <button class="btn ghost" id="csv" style="margin-left:auto">Download CSV</button>
+  </div>
+  <div class="scroll"><table id="exTable"></table></div>
+</section>
+
+<section id="t2" class="tab">
+  <div class="grid2">
+    <div class="card">
+      <h2>Paste an agent's message</h2>
+      <div class="samples note">Try a sample:
+        <button class="btn ghost" data-s="0">Peak Journeys email</button>
+        <button class="btn ghost" data-s="1">Nomad WhatsApp (Hinglish)</button>
+        <button class="btn ghost" data-s="2">Vague message</button>
+      </div>
+      <label>Sender (agent)</label><select id="iSender"></select>
+      <div class="row"><div><label>Channel</label><select id="iChannel"><option>Email</option><option>WhatsApp</option></select></div>
+      <div><label>Message date</label><input type="date" id="iDate" value="2026-06-30"></div></div>
+      <label>Message</label><textarea id="iText" rows="7" maxlength="2000"></textarea>
+      <div style="margin-top:12px"><button class="btn" id="iGo">Triage</button></div>
+      <p class="note">Demo only: the ticket ID is generated but nothing is saved. In real use this row would be written to the shared refund ledger.</p>
+    </div>
+    <div id="iOut" class="card"><div class="note">The ticket, extracted details, a duplicate check and a draft reply will appear here.</div></div>
+  </div>
+</section>
+
+<section id="t3" class="tab">
+  <div class="grid2">
+    <div class="card">
+      <h2>Pick an exception</h2>
+      <label>Search</label><input id="dSearch" placeholder="Ticket or agent" style="width:100%">
+      <label>Exception</label><select id="dPick" size="10" style="width:100%"></select>
+      <div style="margin-top:12px"><button class="btn" id="dGo">Draft update for the agent</button></div>
+    </div>
+    <div class="card" id="dOut"><div class="note">Pick an exception and generate a draft. A person reads it, edits it if needed, and copies it into email or WhatsApp. Nothing is sent automatically.</div></div>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="recon.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ISSUE={CLOSED_NEVER_REACHED_FINANCE:'Closed, never reached Finance',CLOSED_BUT_NOT_PAID:'Closed, not paid yet',CLOSED_BUT_DECLINED:'Closed, but Finance declined',DECLINED_SUPPORT_UNAWARE:'Declined, Support unaware',STUCK_APPROVAL:'Stuck at approval',STUCK_ON_HOLD:'Stuck on hold',SHORT_PAY:'Paid less than quoted',FINANCE_ONLY_NO_TICKET:'In Finance, no ticket'};
+const SAMPLES=[
+ {sender:'Peak Journeys',channel:'Email',date:'2026-06-05',text:"Hi, I cancelled booking for DEL-DXB last week and was told I'd get a refund. I haven't received anything and I don't have any reference number. Please help, my client is asking."},
+ {sender:'Nomad Travel',channel:'WhatsApp',date:'2026-06-08',text:"Bhai refund ka kya hua? BLR-MAA wala. 2 hafte ho gaye, koi jawab nahi."},
+ {sender:'Peak Journeys',channel:'Email',date:'2026-06-08',text:"Refund pending, please update."}];
+let EX=[],SUM={},VIEW=[];
+const inr=n=>n==null?'—':'₹'+Math.round(n).toLocaleString('en-IN');
+const show=id=>{$$('.tab').forEach(t=>t.classList.toggle('active',t.id===id));$$('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))};
+$('#nav').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)};
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({error:'Unexpected response'}));if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
+function copy(el,btn){const t=el.value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{el.select();document.execCommand('copy')}).finally(()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1200)})}
+
+let DATA=null,lastBuf=null,lastName='';
+function setData(res){
+  const s=res.summary;SUM=s;EX=res.exceptions;DATA=res;$('#snap').textContent=res.snapshot;$('#empty').classList.add('hide');
+  const worstJun=s.monthly[s.monthly.length-1];
+  $('#kpis').innerHTML=[
+   ['Closed but never reached Finance',s.closed_never_reached_finance,`${worstJun?worstJun.pct_closed_not_in_finance:'?'}% of ${worstJun?worstJun.month:'last month'} closures`],
+   ['Promised to agents, not in Finance',inr(s.inr_promised_not_in_finance),'value of those tickets'],
+   ['Open escalations',s.open_escalations,'as of snapshot'],
+   ['Critical exceptions',s.exceptions_critical,`of ${s.exceptions_total} total flagged`]
+  ].map(k=>`<div class="card kpi"><span>${k[0]}</span><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+  const mx=Math.max(...s.monthly.map(m=>m.requests));
+  $('#monthly').innerHTML='<tr><th>Month</th><th>Requests</th><th>Escalations</th><th>% of Closed tickets not in Finance</th></tr>'+s.monthly.map(m=>`<tr><td>${m.month}</td><td>${m.requests} <span class="bar" style="width:${m.requests/mx*120}px"></span></td><td>${m.month<s.escalations_logged_from?'<span class="note">not logged</span>':m.escalations+' <span class="bar r" style="width:'+m.escalations/mx*120+'px"></span>'}</td><td>${m.pct_closed_not_in_finance}% <span class="bar r" style="width:${m.pct_closed_not_in_finance*3}px"></span></td></tr>`).join('');
+  const uniq=k=>[...new Set(EX.map(r=>r[k]))].sort();
+  const fill=(el,label,vals,fmt=x=>x)=>{el.innerHTML=`<option value="">${label}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(fmt(v))}</option>`).join('')};
+  fill($('#fIssue'),'All issues',uniq('issue'),v=>ISSUE[v]||v);fill($('#fSev'),'All severities',['Critical','High','Medium']);fill($('#fOwner'),'All owners',uniq('owner'));
+  ['#fIssue','#fSev','#fOwner','#fSearch'].forEach(s=>{$(s).oninput=render});
+  const names=res.agents;const q=s.quality;$('#qnote').textContent=`Cleaned automatically: ${q.dupSup} duplicate Support IDs (${q.conflicting.length} with conflicting amount or status), ${q.finDup} duplicate Finance rows, ${q.textDates} dates typed as text, agent names merged from ${q.rawAgents} spellings to ${q.cleanAgents}.`;
+  $('#iSender').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');
+  loadSample(1);render();drawPick();
+  // a new workbook invalidates anything shown for the old one
+  $('#iOut').innerHTML='<div class="note">The ticket, extracted details, a duplicate check and a draft reply will appear here.</div>';
+  $('#dOut').innerHTML='<div class="note">Pick an exception and generate a draft. A person reads it, edits it if needed, and copies it into email or WhatsApp. Nothing is sent automatically.</div>';
+}
+function render(){
+  const q=$('#fSearch').value.toLowerCase(),i=$('#fIssue').value,s=$('#fSev').value,o=$('#fOwner').value;
+  VIEW=EX.filter(r=>(!i||r.issue===i)&&(!s||r.severity===s)&&(!o||r.owner===o)&&(!q||[r.id,r.agent,r.route].join(' ').toLowerCase().includes(q)));
+  $('#count').textContent=VIEW.length+' of '+EX.length+' shown';
+  $('#exTable').innerHTML='<tr><th>Ticket</th><th>Agent</th><th>Route</th><th>Amount</th><th>Issue</th><th>Severity</th><th>Owner</th><th>Age (d)</th><th>Next action</th><th></th></tr>'+
+   VIEW.map((r,k)=>`<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.agent)}</td><td>${esc(r.route)}</td><td>${inr(r.amount)}</td><td>${esc(ISSUE[r.issue]||r.issue)}</td><td><span class="badge ${esc(r.severity)}">${esc(r.severity)}</span></td><td>${esc(r.owner)}</td><td>${esc(r.age_days)}</td><td>${esc(r.next_action)}</td><td><button class="link" data-k="${k}">Draft update</button></td></tr>`).join('');
+}
+$('#exTable').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const r=VIEW[k];$('#dSearch').value='';drawPick();$('#dPick').value=r.id+'|'+r.issue;show('t3');$('#dGo').click()};
+$('#csv').onclick=()=>{const cols=['id','agent','route','amount','issue','severity','owner','age_days','support_status','finance_status','next_action'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[cols.join(','),...VIEW.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='refund_exceptions.csv';a.click()};
+
+function loadSample(n){const s=SAMPLES[n];$('#iSender').value=s.sender;$('#iChannel').value=s.channel;$('#iDate').value=s.date;$('#iText').value=s.text}
+$$('.samples button').forEach(b=>b.onclick=()=>loadSample(+b.dataset.s));
+$('#iGo').onclick=async()=>{
+  const out=$('#iOut'),btn=$('#iGo');btn.disabled=true;btn.textContent='Working…';
+  try{
+    if(!DATA)throw new Error('Load the workbook first (upload bar above).');
+    const sender=$('#iSender').value,tid='RF-'+(DATA.maxId+1);
+    const r=await post('api/intake',{sender,channel:$('#iChannel').value,ticketId:tid,text:$('#iText').value});
+    const x=r.extracted,end=Date.parse($('#iDate').value),dups=!x.route?[]:DATA.tickets.filter(t=>t.agent===sender&&t.route===x.route&&Date.parse(t.req)<=end&&Date.parse(t.req)>=end-21*864e5).map(t=>({id:t.id,requested:t.req,support_status:t.support_status,finance_status:t.finance_status}));
+    out.innerHTML=`<h2>Ticket ${esc(r.ticket_id)} <span class="badge ${r.status==='Logged'?'':'Medium'}" style="${r.status==='Logged'?'background:#e8f6ee;color:#17653f':''}">${esc(r.status)}</span></h2>
+    <div class="mode">Read by: ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
+    <dl class="kv" style="margin-top:10px"><dt>Summary</dt><dd>${esc(x.summary)||'—'}</dd><dt>Intent</dt><dd>${esc(x.intent)}</dd><dt>Route</dt><dd>${esc(x.route)||'<span class="note">not found</span>'}</dd><dt>Waiting</dt><dd>${x.days_waiting==null?'<span class="note">not stated</span>':x.days_waiting+' days'}</dd><dt>Urgency</dt><dd>${esc(x.urgency)}${x._urgency_rule?' <span class="note">(raised by the 7+ day rule)</span>':''}</dd><dt>Language</dt><dd>${esc(x.language)}</dd>
+    <dt>Still missing</dt><dd>${x.missing_info.length?x.missing_info.map(m=>`<span class="tag">${esc(m.replace('_',' '))}</span>`).join(''):'nothing'}</dd>
+    <dt>Possible duplicates</dt><dd>${dups.length?dups.map(d=>`<span class="tag">${esc(d.id)} · ${esc(d.requested)} · ${esc(d.support_status)}/${esc(d.finance_status||'no Finance row')}</span>`).join(''):'none, safe to open a new ticket'}</dd></dl>
+    <label>Draft reply (edit, then copy into email or WhatsApp)</label><textarea id="iReply" rows="5">${esc(r.reply)}</textarea>
+    <div style="margin-top:8px"><button class="btn ghost" id="iCopy">Copy reply</button></div>
+    <div class="two" style="margin-top:14px"><div><h2>Gemini handled</h2><div class="note">${r.who_did_what.gemini.length?r.who_did_what.gemini.map(esc).join(', '):'nothing this time (no key or Gemini unavailable)'}</div></div><div><h2>Code handled</h2><div class="note">${r.who_did_what.code.map(esc).join(', ')}</div></div></div>`;
+    $('#iCopy').onclick=e=>copy($('#iReply'),e.target);
+  }catch(e){out.innerHTML=`<div class="warn">${esc(e.message)}</div>`}
+  btn.disabled=false;btn.textContent='Triage';
+};
+
+function drawPick(){const q=$('#dSearch').value.toLowerCase();const rows=EX.filter(r=>!q||(r.id+' '+r.agent).toLowerCase().includes(q)).slice(0,300);$('#dPick').innerHTML=rows.map(r=>`<option value="${esc(r.id)}|${esc(r.issue)}">${esc(r.id)} · ${esc(r.agent)} · ${esc(ISSUE[r.issue]||r.issue)} · ${esc(r.severity)}</option>`).join('')}
+$('#dSearch').oninput=drawPick;
+$('#dGo').onclick=async()=>{
+  const v=$('#dPick').value;if(!v){$('#dOut').innerHTML='<div class="warn">Pick an exception first.</div>';return}
+  const [id,issue]=v.split('|'),btn=$('#dGo'),out=$('#dOut');btn.disabled=true;btn.textContent='Drafting…';
+  try{
+    const r=await post('api/draft',{row:EX.find(x=>x.id===id&&x.issue===issue)}),f=r.facts;
+    out.innerHTML=`<h2>Draft for ${esc(f.agent)} · ${esc(f.id)}</h2><div class="mode">Written by: ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
+    <textarea id="dMsg" rows="6">${esc(r.message)}</textarea><div style="margin:8px 0 14px"><button class="btn ghost" id="dCopy">Copy message</button></div>
+    <h2>Facts the draft is based on (check before sending)</h2>
+    <dl class="kv"><dt>Route</dt><dd>${esc(f.route)}</dd><dt>Issue</dt><dd>${esc(ISSUE[f.issue]||f.issue)}</dd><dt>Amount</dt><dd>${inr(f.amount_inr)}</dd><dt>Support status</dt><dd>${esc(f.support_status)||'—'}</dd><dt>Finance status</dt><dd>${esc(f.finance_status)||'—'}</dd><dt>Open for</dt><dd>${esc(f.days_open)} days</dd></dl>`;
+    $('#dCopy').onclick=e=>copy($('#dMsg'),e.target);
+  }catch(e){out.innerHTML=`<div class="warn">${esc(e.message)}</div>`}
+  btn.disabled=false;btn.textContent='Draft update for the agent';
+};
+fetch('api/status').then(r=>r.json()).then(st=>{const c=$('#aichip');if(st.gemini){c.textContent='AI: Gemini on ('+st.model+')';c.classList.add('on')}else{c.textContent='AI: off, using rule-based fallback'}}).catch(()=>{$('#aichip').textContent='AI: off (API not running)'});
+function run(buf,name){
+  const st=$('#upStatus');
+  try{
+    if(!window.XLSX)throw new Error('The Excel reader did not load. Check your internet connection and refresh.');
+    const res=Recon.analyze(XLSX,buf,$('#snapIn').value||null);
+    lastBuf=buf;lastName=name;setData(res);
+    st.className='ok';st.textContent='✓ '+name+': '+res.tickets.length+' tickets, '+res.exceptions.length+' exceptions. Read in your browser only.';
+  }catch(e){st.className='bad';st.textContent='Could not read this file. '+e.message}
+}
+$('#file').onchange=async e=>{const f=e.target.files[0];if(f)run(await f.arrayBuffer(),f.name)};
+$('#sample').onclick=async()=>{try{run(await (await fetch('sample/BharatTrip_Refund_Data.xlsx')).arrayBuffer(),'sample workbook')}catch(e){$('#upStatus').textContent='Could not load the sample.'}};
+$('#snapIn').onchange=()=>{if(lastBuf)run(lastBuf,lastName)};
+</script>
+</body>
+</html>

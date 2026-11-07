@@ -1,0 +1,59 @@
+{
+ "support_rows_clean": 733,
+ "finance_rows_clean": 680,
+ "closed_never_reached_finance": 69,
+ "pct_closed_never_reached_finance": 10.5,
+ "inr_promised_not_in_finance": 1080200.0,
+ "open_escalations": 85,
+ "exceptions_total": 187,
+ "exceptions_critical": 90,
+ "dedupe_log": {
+  "support_dup_ids": 22,
+  "support_conflicting_dups": [
+   "RF-1041",
+   "RF-1181",
+   "RF-1232",
+   "RF-1241",
+   "RF-1245",
+   "RF-1359",
+   "RF-1368",
+   "RF-1435",
+   "RF-1791",
+   "RF-1847"
+  ],
+  "finance_dup_ids": 9
+ },
+ "monthly": [
+  {
+   "month": "2026-02",
+   "requests": 144,
+   "escalations": 0,
+   "pct_closed_not_in_finance": 2.9
+  },
+  {
+   "month": "2026-03",
+   "requests": 152,
+   "escalations": 23,
+   "pct_closed_not_in_finance": 2.1
+  },
+  {
+   "month": "2026-04",
+   "requests": 147,
+   "escalations": 26,
+   "pct_closed_not_in_finance": 4.1
+  },
+  {
+   "month": "2026-05",
+   "requests": 148,
+   "escalations": 31,
+   "pct_closed_not_in_finance": 18.7
+  },
+  {
+   "month": "2026-06",
+   "requests": 142,
+   "escalations": 75,
+   "pct_closed_not_in_finance": 33.0
+  }
+ ],
+ "snapshot": "2026-06-30"
+}
