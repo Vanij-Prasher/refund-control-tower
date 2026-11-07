@@ -1,4 +1,4 @@
-const { askGemini, MODEL } = require('./_lib/gemini');
+const { askGemini, describeError } = require('./_lib/gemini');
 const R = require('./_lib/rules');
 const { readBody, overLimit } = require('./_lib/http');
 
@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
       if (out) { extracted = R.sanitize(out.json, text); mode = `gemini (${out.model})`; }
     }
   } catch (e) {
-    warning = `Gemini was unavailable (${e.status || e.name}), so the rule-based fallback was used.`;
+    warning = `${describeError(e)}, so the rule-based fallback was used.`;
   }
   if (!extracted) extracted = R.sanitize(R.fallbackIntake(text), text);
   R.applyRules(extracted);
@@ -41,9 +41,5 @@ module.exports = async (req, res) => {
     ticket_id: ticketId,
     status: extracted.missing_info.length ? 'Logged, waiting for details' : 'Logged',
     extracted, reply, mode, warning,
-    who_did_what: {
-      gemini: ['intent', 'route', 'language', 'days_waiting', 'urgency (first guess)', 'missing_info', 'summary'].filter(() => mode.startsWith('gemini')),
-      code: ['ticket ID', 'duplicate check', 'field validation', 'urgency rule (7+ days = high)', 'reply wording and ticket ID in reply'],
-    },
   });
 };

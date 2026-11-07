@@ -1,4 +1,4 @@
-const { askGemini } = require('./_lib/gemini');
+const { askGemini, describeError } = require('./_lib/gemini');
 const R = require('./_lib/rules');
 const { readBody, overLimit } = require('./_lib/http');
 
@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
       }
     }
   } catch (e) {
-    warning = `Gemini was unavailable (${e.status || e.name}), so the template was used.`;
+    warning = `${describeError(e)}, so the template was used.`;
   }
   res.status(200).json({ message, mode, warning, facts });
 };

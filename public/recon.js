@@ -74,12 +74,15 @@
     if (!sup.length || !fin.length) throw new Error('Support_Tracker or Finance_Tracker has no data rows.');
     const reqs = sup.map((r) => r.req).filter((x) => x != null);
     if (!reqs.length && !snapshotIso) throw new Error('No readable Request Date values in Support_Tracker; pick an "As of" date.');
-    const maxReq = reqs.length ? Math.max(...reqs) : null;
+    // default snapshot = latest of Support request/update dates and Finance received dates, so ages are not understated
+    // (Finance "Processed On" is left out: it can run a day past the others and would shift the sample numbers)
+    const allDates = [...sup.flatMap((r) => [r.req, r.upd]), ...fin.map((r) => r.rec)].filter((x) => x != null);
+    const maxReq = allDates.length ? Math.max(...allDates) : null;
     const snap = snapshotIso ? Math.floor(Date.parse(snapshotIso + 'T00:00:00Z') / MS) : maxReq;
     const exceptions = findExceptions(rows, snap);
     return { exceptions, summary: summarize(rows, esc, exceptions, snap, { dupSup: dupSup.length, conflicting, finDup, rawAgents: rawAgents.size, cleanAgents: new Set([...sup, ...fin].map((r) => r.agent).filter(Boolean)).size, textDates: Q.textDates }),
       tickets: rows.filter((r) => r.s).map((r) => ({ id: r.id, agent: r.agent, route: r.route, req: iso(r.s.req), support_status: r.s.Status, finance_status: r.f ? r.f['Payout Status'] : null })),
-      agents: [...new Set(rows.map((r) => r.agent).filter(Boolean))].sort(), maxId: Math.max(...ids.map((i) => +i.slice(3))), snapshot: iso(snap) };
+      agents: [...new Set(rows.map((r) => r.agent).filter(Boolean))].sort(), routes: [...new Set(rows.map((r) => r.route).filter(Boolean))].sort(), maxId: Math.max(...ids.map((i) => +i.slice(3))), snapshot: iso(snap) };
   }
 
   function findExceptions(rows, snap) {

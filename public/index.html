@@ -4,125 +4,290 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Refund control tower</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232f5bea'/%3E%3Cpath d='M22.6 11.4A8 8 0 1 0 24 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M23.6 6.6v5.6h-5.6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='16' r='2.7' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+// set the theme before first paint so the page never flashes the wrong colours
+(function(){var t=null;try{t=localStorage.getItem('rct-theme')}catch(e){}
+if(t!=='light'&&t!=='dark')t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mut:#667085;--line:#e3e7ed;--brand:#1f4fd8;--crit:#c0392b;--high:#e67e22;--med:#b7950b;--ok:#1e8e5a}
+:root{
+  --bg:#f4f6fb;--surface:#ffffff;--surface2:#f7f8fc;--ink:#121829;--mut:#5a6479;--line:#e2e7f0;--line2:#cfd6e3;
+  --brand:#2f5bea;--brand-ink:#ffffff;--brand-soft:#e8eeff;--ring:rgba(47,91,234,.35);
+  --crit:#c42b1c;--crit-soft:#fde8e5;--high:#b4500a;--high-soft:#ffeedb;--med:#7a5f00;--med-soft:#fbf1c7;--ok:#13744a;--ok-soft:#ddf3e8;
+  --shadow:0 1px 2px rgba(18,24,41,.05),0 6px 20px -12px rgba(18,24,41,.18);
+  --font:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0c111f;--surface:#141a2c;--surface2:#192036;--ink:#e9edf7;--mut:#9aa5bd;--line:#26304a;--line2:#34405e;
+  --brand:#7d96ff;--brand-ink:#0c111f;--brand-soft:#212b52;--ring:rgba(125,150,255,.4);
+  --crit:#ff8f84;--crit-soft:#3b1f27;--high:#ffb26b;--high-soft:#3a2a18;--med:#f1d567;--med-soft:#37311b;--ok:#62d6a0;--ok-soft:#14352a;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px -14px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-h1{font-size:18px;margin:0}
-.sub{color:var(--mut);font-size:12.5px}
-.chip{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fafbfc}
-.chip.on{background:#e8f6ee;border-color:#bfe3cf;color:#17653f}
-nav{display:flex;gap:4px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line)}
-nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
-nav button.active{color:var(--brand);border-color:var(--brand);font-weight:600}
-main{max-width:1240px;margin:0 auto;padding:20px 24px 60px}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+.hide{display:none!important}
+/* state switch: one attribute decides what is visible */
+body[data-state="empty"] .needs-data{display:none!important}
+body[data-state="ready"] .empty-state{display:none!important}
+body[data-state="loading"] .needs-data,body[data-state="loading"] .empty-state,body[data-state="loading"] .tab{display:none!important}
+.skeleton-wrap{display:none}
+body[data-state="loading"] .skeleton-wrap{display:block}
+.sk{background:linear-gradient(100deg,var(--line) 30%,var(--surface2) 50%,var(--line) 70%);background-size:300% 100%;animation:shimmer 1.3s linear infinite;border-radius:8px}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--brand);border-radius:50%;margin-right:8px;vertical-align:-2px;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1240px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;margin-right:8px}
+.brand svg{width:36px;height:36px;flex:none;filter:drop-shadow(0 4px 10px rgba(47,91,234,.35))}
+.brand h1{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0;line-height:1.15}
+.brand .sub{color:var(--mut);font-size:12px;font-weight:500}
+.spacer{flex:1}
+.chip{font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--line2)}
+.chip.on{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.chip.on::before{background:var(--ok)}
+.icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s}
+.icon-btn:hover{background:var(--surface2);border-color:var(--line2)}
+.icon-btn svg{width:18px;height:18px}
+.sun{display:none}
+[data-theme="dark"] .sun{display:block}[data-theme="dark"] .moon{display:none}
+
+/* nav */
+nav{max-width:1240px;margin:0 auto;padding:0 24px 10px;display:flex;gap:6px;overflow-x:auto}
+nav button{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;background:none;padding:8px 14px;border-radius:10px;font:600 13.5px var(--font);color:var(--mut);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+nav button svg{width:17px;height:17px;flex:none}
+nav button:hover{background:var(--surface2);color:var(--ink)}
+nav button.active{background:var(--brand-soft);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 22%,transparent)}
+.count{font-size:11.5px;font-weight:700;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;background:var(--crit-soft);color:var(--crit)}
+
+main{max-width:1240px;margin:0 auto;padding:18px 24px 70px}
 .tab{display:none}.tab.active{display:block}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.kpi b{display:block;font-size:26px;margin:2px 0}
-.kpi span{color:var(--mut);font-size:12.5px}
-h2{font-size:14px;margin:0 0 10px}
-table{border-collapse:collapse;width:100%}
-td:nth-child(1),td:nth-child(3){white-space:nowrap}
-th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--mut);font-weight:600;position:sticky;top:0;background:#fff}
-.scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
-.Critical{background:#fbe9e7;color:var(--crit)}.High{background:#fdf0e1;color:#b35a00}.Medium{background:#fbf5d9;color:#7d6608}
-.bar{height:8px;border-radius:4px;background:#d9e2f5;display:inline-block;vertical-align:middle}
-.bar.r{background:#e8b4ad}
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px;align-items:center}
-select,input,textarea{font:inherit;padding:7px 9px;border:1px solid #cfd6df;border-radius:8px;background:#fff;color:var(--ink)}
-textarea{width:100%;resize:vertical}
-button.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer}
-button.btn.ghost{background:#fff;color:var(--brand)}
-button.btn:disabled{opacity:.55;cursor:wait}
-button.link{border:0;background:none;color:var(--brand);cursor:pointer;font:inherit;padding:0}
-.grid2{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px}
-@media(max-width:860px){.grid2{grid-template-columns:1fr}}
-label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
-.row{display:flex;gap:8px}.row>*{flex:1}
-.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 10px;margin:0}
-.kv dt{color:var(--mut)}.kv dd{margin:0}
-.tag{display:inline-block;background:#eef2fb;color:#2a3f7a;border-radius:6px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12px}
-.warn{background:#fff7e6;border:1px solid #f3d9a4;color:#7a5200;padding:8px 10px;border-radius:8px;margin:10px 0}
+
+/* cards, buttons, form bits */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+h2{font-size:15px;font-weight:700;margin:0 0 10px;letter-spacing:-.005em}
 .note{color:var(--mut);font-size:12.5px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.mode{font-size:12px;color:var(--mut)}
-.samples button{margin:0 6px 6px 0}
-.hide{display:none}
-.upload{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:#f0f4ff;border-bottom:1px solid var(--line)}
-.upload .ok{color:#17653f}.upload .bad{color:var(--crit)}
+.btn{font:600 13.5px var(--font);padding:9px 15px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:filter .15s,background .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--brand);border-color:var(--line2)}
+.btn.ghost:hover{background:var(--brand-soft);filter:none}
+.btn.quiet{background:transparent;color:var(--mut);border-color:transparent}
+.btn.quiet:hover{background:var(--surface2);color:var(--ink);filter:none}
+.btn.danger{background:transparent;color:var(--crit);border-color:color-mix(in srgb,var(--crit) 35%,transparent)}
+.btn.danger:hover{background:var(--crit-soft);filter:none}
+.btn svg{width:16px;height:16px}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.sm{padding:6px 11px;font-size:12.5px}
+button.link{border:0;background:none;color:var(--brand);cursor:pointer;font:600 13px var(--font);padding:0}
+button.link:hover{text-decoration:underline}
+select,input,textarea{font:500 13.5px var(--font);padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);color:var(--ink);transition:border-color .15s}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
+textarea{width:100%;resize:vertical;line-height:1.5}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--mut);margin:12px 0 5px}
+
+/* workbook panel */
+.drop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:16px;border:1.5px dashed var(--line2);border-radius:14px;background:var(--surface);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.drop .ic{width:40px;height:40px;border-radius:11px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}
+.drop .ic svg{width:21px;height:21px}
+.drop .txt{flex:1;min-width:220px}
+.drop .t{font-weight:700;font-size:14px}
+#upStatus.good{color:var(--ok)}#upStatus.bad{color:var(--crit)}
+.drop .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.asof{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mut);margin:0}
+.asof input{padding:6px 8px}
+
+/* empty states */
+.empty-state{text-align:center;padding:46px 20px 40px;max-width:560px;margin:10px auto 0}
+.es-icon{width:64px;height:64px;border-radius:18px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;margin:0 auto 16px}
+.es-icon svg{width:30px;height:30px}
+.empty-state h2{font-size:18px;margin-bottom:6px}
+.empty-state p{color:var(--mut);margin:0 auto 18px;max-width:46ch}
+.es-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.inline-empty{padding:30px 16px;text-align:center;color:var(--mut)}
+.inline-empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin-bottom:14px}
+.kpi{position:relative;padding-left:20px;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--k,var(--brand))}
+.kpi span{color:var(--mut);font-size:12.5px;font-weight:600}
+.kpi b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em;margin:1px 0;line-height:1.2}
+.kpi small{color:var(--mut);font-size:12px}
+
+/* tables */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:700;position:sticky;top:0;background:var(--surface);z-index:1}
+td:nth-child(1),td:nth-child(3){white-space:nowrap}
+tbody tr:hover td{background:var(--surface2)}
+.scroll{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.Critical{background:var(--crit-soft);color:var(--crit)}.High{background:var(--high-soft);color:var(--high)}.Medium{background:var(--med-soft);color:var(--med)}.ok{background:var(--ok-soft);color:var(--ok)}
+.bar{height:8px;border-radius:4px;background:var(--brand);opacity:.4;display:inline-block;vertical-align:middle;margin-left:4px}
+.bar.r{background:var(--crit);opacity:.5}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 10px;align-items:center}
+.filters input#fSearch{min-width:230px}
+
+/* two-column layouts */
+.grid2{display:grid;grid-template-columns:minmax(300px,430px) 1fr;gap:16px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 10px;margin:0}
+.kv dt{color:var(--mut);font-weight:600}.kv dd{margin:0}
+.tag{display:inline-block;background:var(--brand-soft);color:var(--brand);border-radius:7px;padding:2px 9px;margin:2px 4px 2px 0;font-size:12px;font-weight:600}
+.warn{background:var(--med-soft);border:1px solid color-mix(in srgb,var(--med) 30%,transparent);color:var(--med);padding:9px 12px;border-radius:10px;margin:10px 0;font-weight:500}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.warn ul{margin:6px 0 0;padding-left:18px}.warn li+li{margin-top:3px}
+.mode{font-size:12px;color:var(--mut);font-weight:600}
+.samples{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#dPick{width:100%}
+
+@media(max-width:640px){.bar-in,nav,main{padding-left:14px;padding-right:14px}.kv{grid-template-columns:110px 1fr}.two{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.sk{animation:none}.spin{animation-duration:2.5s}}
 </style>
 </head>
-<body>
+<body data-state="empty">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3.5 6h.01M3.5 12h.01M3.5 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6zm0 0h5l1.5 2.5h5L16 13h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5l5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M5 3h10l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm10 0v4h4M8 12h8M8 16h8M8 8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0l-5-5m5 5l5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
 <header>
-  <div><h1>Refund control tower</h1><div class="sub">BharatTrip take-home prototype · data snapshot <span id="snap">…</span></div></div>
-  <div class="chip" id="aichip">checking AI…</div>
+  <div class="bar-in">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" role="img" aria-label="Refund control tower logo">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cff"/><stop offset="1" stop-color="#2447d6"/></linearGradient></defs>
+        <rect width="32" height="32" rx="9" fill="url(#lg)"/>
+        <path d="M22.6 11.4A8 8 0 1 0 24 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M23.6 6.6v5.6h-5.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="16" cy="16" r="2.7" fill="#fff"/>
+      </svg>
+      <div><h1>Refund control tower</h1><div class="sub">BharatTrip take-home prototype</div></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="chip" id="aichip">Checking AI</div>
+    <button class="icon-btn" id="theme" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <nav id="nav" aria-label="Sections">
+    <button data-tab="t1" class="active"><svg><use href="#i-list"/></svg>Exceptions <span class="count needs-data" id="exCount"></span></button>
+    <button data-tab="t2"><svg><use href="#i-inbox"/></svg>Intake agent</button>
+    <button data-tab="t3"><svg><use href="#i-pen"/></svg>Update drafter</button>
+  </nav>
 </header>
-<nav id="nav">
-  <button data-tab="t1" class="active">Exceptions</button>
-  <button data-tab="t2">Intake agent</button>
-  <button data-tab="t3">Update drafter</button>
-</nav>
-<div class="upload">
-  <label style="margin:0;color:var(--ink)"><b>1.</b> Upload the refund workbook (.xlsx)</label>
-  <input type="file" id="file" accept=".xlsx,.xlsm">
-  <button class="btn ghost" id="sample">Use sample data</button>
-  <label style="margin:0 0 0 8px">As of</label><input type="date" id="snapIn" title="Leave empty to use the latest request date in the file">
-  <span id="upStatus" class="note">Your file is read inside your browser and is not uploaded anywhere.</span>
-</div>
+
 <main>
-<section id="t1" class="tab active">
-  <div class="card" id="empty"><h2>No data yet</h2><div class="note">Upload your refund workbook above, or click "Use sample data", to see the exceptions, try the intake agent and draft agent updates.</div></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="card" style="margin-bottom:14px">
-    <h2>What changed month by month</h2>
-    <table id="monthly"></table>
-    <div class="note" style="margin-top:6px">Compare new requests with escalations, and with how many "Closed" tickets never reached Finance.</div>
-    <div class="note" id="qnote" style="margin-top:4px"></div>
+  <div class="drop" id="drop">
+    <div class="ic"><svg><use href="#i-sheet"/></svg></div>
+    <div class="txt">
+      <div class="t" id="upTitle">Refund workbook</div>
+      <div id="upStatus" class="note">Drop an .xlsx file here or choose one. It is read in your browser and never uploaded.</div>
+    </div>
+    <div class="acts">
+      <label class="asof" title="Ages are counted from this date. Leave empty to use the latest request date in the file.">As of <input type="date" id="snapIn"></label>
+      <input type="file" id="file" accept=".xlsx,.xlsm" class="hide">
+      <button class="btn js-upload" type="button"><svg><use href="#i-upload"/></svg><span id="upBtn">Choose file</span></button>
+      <button class="btn ghost js-sample" type="button" id="sample">Use sample data</button>
+      <button class="btn danger needs-data" type="button" id="clearAll"><svg><use href="#i-reset"/></svg>Clear data</button>
+    </div>
   </div>
-  <div class="filters">
-    <select id="fIssue"></select><select id="fSev"></select><select id="fOwner"></select>
-    <input id="fSearch" placeholder="Search ticket, agent, route…" style="min-width:220px">
-    <span class="note" id="count"></span>
-    <button class="btn ghost" id="csv" style="margin-left:auto">Download CSV</button>
-  </div>
-  <div class="scroll"><table id="exTable"></table></div>
-</section>
 
-<section id="t2" class="tab">
-  <div class="grid2">
-    <div class="card">
-      <h2>Paste an agent's message</h2>
-      <div class="samples note">Try a sample:
-        <button class="btn ghost" data-s="0">Peak Journeys email</button>
-        <button class="btn ghost" data-s="1">Nomad WhatsApp (Hinglish)</button>
-        <button class="btn ghost" data-s="2">Vague message</button>
+  <div class="skeleton-wrap" id="skel" role="status" aria-label="Reading workbook"></div>
+
+  <section id="t1" class="tab active">
+    <div class="empty-state card">
+      <div class="es-icon"><svg><use href="#i-sheet"/></svg></div>
+      <h2>No workbook loaded</h2>
+      <p>Upload your refund workbook to see which refunds are broken and who should fix them today. The file needs the tabs Support_Tracker, Finance_Tracker and Escalations.</p>
+      <div class="es-actions"><button class="btn js-upload" type="button"><svg><use href="#i-upload"/></svg>Upload workbook</button><button class="btn ghost js-sample" type="button">Use sample data</button></div>
+    </div>
+    <div class="needs-data">
+      <div class="kpis" id="kpis"></div>
+      <div class="card" style="margin-bottom:14px">
+        <h2>What changed month by month</h2>
+        <table id="monthly"></table>
+        <div class="note" style="margin-top:8px">Compare new requests with escalations, and with how many Closed tickets never reached Finance.</div>
+        <div class="note" id="qnote" style="margin-top:4px"></div>
       </div>
-      <label>Sender (agent)</label><select id="iSender"></select>
-      <div class="row"><div><label>Channel</label><select id="iChannel"><option>Email</option><option>WhatsApp</option></select></div>
-      <div><label>Message date</label><input type="date" id="iDate" value="2026-06-30"></div></div>
-      <label>Message</label><textarea id="iText" rows="7" maxlength="2000"></textarea>
-      <div style="margin-top:12px"><button class="btn" id="iGo">Triage</button></div>
-      <p class="note">Demo only: the ticket ID is generated but nothing is saved. In real use this row would be written to the shared refund ledger.</p>
+      <div class="filters">
+        <select id="fIssue" aria-label="Filter by issue"></select><select id="fSev" aria-label="Filter by severity"></select><select id="fOwner" aria-label="Filter by owner"></select>
+        <input id="fSearch" placeholder="Search ticket, agent or route" aria-label="Search exceptions">
+        <button class="btn quiet sm hide" id="fReset" type="button"><svg><use href="#i-reset"/></svg>Reset filters</button>
+        <span class="note" id="count"></span>
+        <button class="btn ghost sm" id="csv" type="button" style="margin-left:auto"><svg><use href="#i-down"/></svg>Download CSV</button>
+      </div>
+      <div class="scroll"><table id="exTable"></table><div id="exEmpty" class="inline-empty hide"></div></div>
     </div>
-    <div id="iOut" class="card"><div class="note">The ticket, extracted details, a duplicate check and a draft reply will appear here.</div></div>
-  </div>
-</section>
+  </section>
 
-<section id="t3" class="tab">
-  <div class="grid2">
-    <div class="card">
-      <h2>Pick an exception</h2>
-      <label>Search</label><input id="dSearch" placeholder="Ticket or agent" style="width:100%">
-      <label>Exception</label><select id="dPick" size="10" style="width:100%"></select>
-      <div style="margin-top:12px"><button class="btn" id="dGo">Draft update for the agent</button></div>
+  <section id="t2" class="tab">
+    <div class="empty-state card">
+      <div class="es-icon"><svg><use href="#i-inbox"/></svg></div>
+      <h2>Load a workbook to triage messages</h2>
+      <p>The intake agent checks a pasted email or WhatsApp message against your existing tickets, so it needs the workbook first.</p>
+      <div class="es-actions"><button class="btn js-upload" type="button"><svg><use href="#i-upload"/></svg>Upload workbook</button><button class="btn ghost js-sample" type="button">Use sample data</button></div>
     </div>
-    <div class="card" id="dOut"><div class="note">Pick an exception and generate a draft. A person reads it, edits it if needed, and copies it into email or WhatsApp. Nothing is sent automatically.</div></div>
-  </div>
-</section>
+    <div class="grid2 needs-data">
+      <div class="card">
+        <h2>Paste an agent's message</h2>
+        <div class="samples note">Try a sample
+          <button class="btn ghost sm" data-s="0" type="button">Peak Journeys email</button>
+          <button class="btn ghost sm" data-s="1" type="button">Nomad WhatsApp (Hinglish)</button>
+          <button class="btn ghost sm" data-s="2" type="button">Vague message</button>
+        </div>
+        <label for="iSender">Sender (agent)</label><select id="iSender" style="width:100%"></select>
+        <div class="row"><div><label for="iChannel">Channel</label><select id="iChannel" style="width:100%"><option>Email</option><option>WhatsApp</option></select></div>
+        <div><label for="iDate">Message date</label><input type="date" id="iDate" value="2026-06-30" style="width:100%"></div></div>
+        <label for="iText">Message</label><textarea id="iText" rows="7" maxlength="2000" placeholder="Paste the email or WhatsApp text here"></textarea>
+        <div class="btnrow"><button class="btn" id="iGo" type="button">Triage message</button><button class="btn quiet" id="iClear" type="button"><svg><use href="#i-reset"/></svg>Clear</button></div>
+        <p class="note">Demo only: the ticket ID is generated but nothing is saved. In real use this row would be written to the shared refund ledger.</p>
+      </div>
+      <div id="iOut" class="card"></div>
+    </div>
+  </section>
+
+  <section id="t3" class="tab">
+    <div class="empty-state card">
+      <div class="es-icon"><svg><use href="#i-pen"/></svg></div>
+      <h2>Load a workbook to draft updates</h2>
+      <p>Drafts are written from the exceptions found in your workbook. A person reads and edits each one before sending.</p>
+      <div class="es-actions"><button class="btn js-upload" type="button"><svg><use href="#i-upload"/></svg>Upload workbook</button><button class="btn ghost js-sample" type="button">Use sample data</button></div>
+    </div>
+    <div class="grid2 needs-data">
+      <div class="card">
+        <h2>Pick an exception</h2>
+        <label for="dSearch" style="margin-top:0">Search</label><input id="dSearch" placeholder="Ticket or agent" style="width:100%">
+        <label for="dPick">Exception</label><select id="dPick" size="10"></select>
+        <div class="btnrow"><button class="btn" id="dGo" type="button">Draft update for the agent</button><button class="btn quiet" id="dClear" type="button"><svg><use href="#i-reset"/></svg>Clear</button></div>
+      </div>
+      <div class="card" id="dOut"></div>
+    </div>
+  </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -135,96 +300,194 @@ const SAMPLES=[
  {sender:'Peak Journeys',channel:'Email',date:'2026-06-05',text:"Hi, I cancelled booking for DEL-DXB last week and was told I'd get a refund. I haven't received anything and I don't have any reference number. Please help, my client is asking."},
  {sender:'Nomad Travel',channel:'WhatsApp',date:'2026-06-08',text:"Bhai refund ka kya hua? BLR-MAA wala. 2 hafte ho gaye, koi jawab nahi."},
  {sender:'Peak Journeys',channel:'Email',date:'2026-06-08',text:"Refund pending, please update."}];
-let EX=[],SUM={},VIEW=[];
+const IN_EMPTY='<div class="inline-empty"><b>Nothing triaged yet</b>Paste a message and choose Triage message. The ticket, extracted details, a duplicate check and a draft reply appear here.</div>';
+const D_EMPTY='<div class="inline-empty"><b>No draft yet</b>Pick an exception and choose Draft update. A person reads it, edits it if needed, and copies it into email or WhatsApp. Nothing is sent automatically.</div>';
+const UP_DEFAULT='Drop an .xlsx file here or choose one. It is read in your browser and never uploaded.';
+let EX=[],SUM={},VIEW=[],DATA=null,lastBuf=null,lastName='';
 const inr=n=>n==null?'—':'₹'+Math.round(n).toLocaleString('en-IN');
+const icon=(n)=>`<svg><use href="#i-${n}"/></svg>`;
 const show=id=>{$$('.tab').forEach(t=>t.classList.toggle('active',t.id===id));$$('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))};
-$('#nav').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.tab)show(b.dataset.tab)};
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({error:'Unexpected response'}));if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
-function copy(el,btn){const t=el.value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{el.select();document.execCommand('copy')}).finally(()=>{const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1200)})}
+function copy(el,btn){const t=el.value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{el.select();document.execCommand('copy')}).finally(()=>{const o=btn.innerHTML;btn.innerHTML=icon('check')+'Copied';setTimeout(()=>btn.innerHTML=o,1300)})}
 
-let DATA=null,lastBuf=null,lastName='';
+/* theme */
+$('#theme').onclick=()=>{const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('rct-theme',n)}catch(e){}};
+
+/* data lifecycle */
 function setData(res){
-  const s=res.summary;SUM=s;EX=res.exceptions;DATA=res;$('#snap').textContent=res.snapshot;$('#empty').classList.add('hide');
-  const worstJun=s.monthly[s.monthly.length-1];
+  const s=res.summary;SUM=s;EX=res.exceptions;DATA=res;document.body.dataset.state='ready';
+  $('#exCount').textContent=EX.length;$('#exCount').classList.toggle('hide',!EX.length);
+  const worst=s.monthly[s.monthly.length-1];
   $('#kpis').innerHTML=[
-   ['Closed but never reached Finance',s.closed_never_reached_finance,`${worstJun?worstJun.pct_closed_not_in_finance:'?'}% of ${worstJun?worstJun.month:'last month'} closures`],
-   ['Promised to agents, not in Finance',inr(s.inr_promised_not_in_finance),'value of those tickets'],
-   ['Open escalations',s.open_escalations,'as of snapshot'],
-   ['Critical exceptions',s.exceptions_critical,`of ${s.exceptions_total} total flagged`]
-  ].map(k=>`<div class="card kpi"><span>${k[0]}</span><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
-  const mx=Math.max(...s.monthly.map(m=>m.requests));
-  $('#monthly').innerHTML='<tr><th>Month</th><th>Requests</th><th>Escalations</th><th>% of Closed tickets not in Finance</th></tr>'+s.monthly.map(m=>`<tr><td>${m.month}</td><td>${m.requests} <span class="bar" style="width:${m.requests/mx*120}px"></span></td><td>${m.month<s.escalations_logged_from?'<span class="note">not logged</span>':m.escalations+' <span class="bar r" style="width:'+m.escalations/mx*120+'px"></span>'}</td><td>${m.pct_closed_not_in_finance}% <span class="bar r" style="width:${m.pct_closed_not_in_finance*3}px"></span></td></tr>`).join('');
+   ['Closed but never reached Finance',s.closed_never_reached_finance,`${worst?worst.pct_closed_not_in_finance:'?'}% of ${worst?worst.month:'last month'} closures`,'var(--crit)'],
+   ['Promised to agents, not in Finance',inr(s.inr_promised_not_in_finance),'value of those tickets','var(--high)'],
+   ['Open escalations',s.open_escalations,`as of ${res.snapshot}`,'var(--brand)'],
+   ['Critical exceptions',s.exceptions_critical,`of ${s.exceptions_total} flagged`,'var(--crit)']
+  ].map(k=>`<div class="card kpi" style="--k:${k[3]}"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+  const mx=Math.max(1,...s.monthly.map(m=>m.requests));
+  $('#monthly').innerHTML='<tr><th>Month</th><th>Requests</th><th>Escalations</th><th>Closed tickets not in Finance</th></tr>'+s.monthly.map(m=>`<tr><td>${m.month}</td><td>${m.requests} <span class="bar" style="width:${m.requests/mx*120}px"></span></td><td>${m.month<s.escalations_logged_from?'<span class="note">not logged</span>':m.escalations+' <span class="bar r" style="width:'+m.escalations/mx*120+'px"></span>'}</td><td>${m.pct_closed_not_in_finance}% <span class="bar r" style="width:${m.pct_closed_not_in_finance*3}px"></span></td></tr>`).join('');
   const uniq=k=>[...new Set(EX.map(r=>r[k]))].sort();
   const fill=(el,label,vals,fmt=x=>x)=>{el.innerHTML=`<option value="">${label}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(fmt(v))}</option>`).join('')};
   fill($('#fIssue'),'All issues',uniq('issue'),v=>ISSUE[v]||v);fill($('#fSev'),'All severities',['Critical','High','Medium']);fill($('#fOwner'),'All owners',uniq('owner'));
-  ['#fIssue','#fSev','#fOwner','#fSearch'].forEach(s=>{$(s).oninput=render});
-  const names=res.agents;const q=s.quality;$('#qnote').textContent=`Cleaned automatically: ${q.dupSup} duplicate Support IDs (${q.conflicting.length} with conflicting amount or status), ${q.finDup} duplicate Finance rows, ${q.textDates} dates typed as text, agent names merged from ${q.rawAgents} spellings to ${q.cleanAgents}.`;
-  $('#iSender').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');
-  loadSample(1);render();drawPick();
-  // a new workbook invalidates anything shown for the old one
-  $('#iOut').innerHTML='<div class="note">The ticket, extracted details, a duplicate check and a draft reply will appear here.</div>';
-  $('#dOut').innerHTML='<div class="note">Pick an exception and generate a draft. A person reads it, edits it if needed, and copies it into email or WhatsApp. Nothing is sent automatically.</div>';
+  $('#fSearch').value='';
+  ['#fIssue','#fSev','#fOwner','#fSearch'].forEach(x=>{$(x).oninput=render});
+  const q=s.quality;$('#qnote').textContent=`Cleaned automatically: ${q.dupSup} duplicate Support IDs (${q.conflicting.length} with conflicting amount or status), ${q.finDup} duplicate Finance rows, ${q.textDates} dates typed as text, agent names merged from ${q.rawAgents} spellings to ${q.cleanAgents}.`;
+  $('#iSender').innerHTML=res.agents.map(n=>`<option>${esc(n)}</option>`).join('');
+  // airport codes and routes this workbook knows, used to catch typos in pasted messages
+  const pairs=new Set(),codes=new Set();
+  (res.routes||[]).forEach(r=>{const p=String(r).split(/[^A-Z]+/).filter(Boolean);p.forEach(c=>codes.add(c));if(p.length===2)pairs.add(p.join('-'))});
+  res.codes=codes;res.pairs=pairs;
+  // start the intake form blank; sample messages are filled in only when a sample button is clicked
+  $('#iText').value='';$('#iChannel').value='Email';$('#iDate').value=res.snapshot;
+  render();drawPick();
+  $('#iOut').innerHTML=IN_EMPTY;$('#dOut').innerHTML=D_EMPTY;
 }
+function resetAll(){
+  DATA=null;EX=[];VIEW=[];SUM={};lastBuf=null;lastName='';
+  document.body.dataset.state='empty';
+  $('#file').value='';$('#snapIn').value='';$('#iText').value='';
+  $('#kpis').innerHTML='';$('#monthly').innerHTML='';$('#exTable').innerHTML='';$('#qnote').textContent='';
+  $('#iOut').innerHTML=IN_EMPTY;$('#dOut').innerHTML=D_EMPTY;
+  $('#dPick').innerHTML='';$('#dSearch').value='';
+  $('#upTitle').textContent='Refund workbook';$('#upBtn').textContent='Choose file';
+  const st=$('#upStatus');st.className='note';st.textContent=UP_DEFAULT;
+  show('t1');
+}
+$('#clearAll').onclick=resetAll;
+
+/* exceptions table */
+const filtersActive=()=>!!($('#fIssue').value||$('#fSev').value||$('#fOwner').value||$('#fSearch').value);
 function render(){
   const q=$('#fSearch').value.toLowerCase(),i=$('#fIssue').value,s=$('#fSev').value,o=$('#fOwner').value;
   VIEW=EX.filter(r=>(!i||r.issue===i)&&(!s||r.severity===s)&&(!o||r.owner===o)&&(!q||[r.id,r.agent,r.route].join(' ').toLowerCase().includes(q)));
   $('#count').textContent=VIEW.length+' of '+EX.length+' shown';
-  $('#exTable').innerHTML='<tr><th>Ticket</th><th>Agent</th><th>Route</th><th>Amount</th><th>Issue</th><th>Severity</th><th>Owner</th><th>Age (d)</th><th>Next action</th><th></th></tr>'+
+  $('#fReset').classList.toggle('hide',!filtersActive());$('#csv').disabled=!VIEW.length;
+  const empty=$('#exEmpty'),tbl=$('#exTable');
+  if(!VIEW.length){
+    tbl.innerHTML='';empty.classList.remove('hide');
+    empty.innerHTML=EX.length?'<b>No exceptions match these filters</b>Try a different search, or <button class="link" id="fReset2" type="button">reset the filters</button>.':'<b>No broken refunds found</b>Every ticket in this workbook matches between Support and Finance.';
+    const b=$('#fReset2');if(b)b.onclick=resetFilters;return;
+  }
+  empty.classList.add('hide');
+  tbl.innerHTML='<tr><th>Ticket</th><th>Agent</th><th>Route</th><th>Amount</th><th>Issue</th><th>Severity</th><th>Owner</th><th>Age (d)</th><th>Next action</th><th></th></tr>'+
    VIEW.map((r,k)=>`<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.agent)}</td><td>${esc(r.route)}</td><td>${inr(r.amount)}</td><td>${esc(ISSUE[r.issue]||r.issue)}</td><td><span class="badge ${esc(r.severity)}">${esc(r.severity)}</span></td><td>${esc(r.owner)}</td><td>${esc(r.age_days)}</td><td>${esc(r.next_action)}</td><td><button class="link" data-k="${k}">Draft update</button></td></tr>`).join('');
 }
+function resetFilters(){['#fIssue','#fSev','#fOwner','#fSearch'].forEach(x=>$(x).value='');render()}
+$('#fReset').onclick=resetFilters;
 $('#exTable').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;const r=VIEW[k];$('#dSearch').value='';drawPick();$('#dPick').value=r.id+'|'+r.issue;show('t3');$('#dGo').click()};
 $('#csv').onclick=()=>{const cols=['id','agent','route','amount','issue','severity','owner','age_days','support_status','finance_status','next_action'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[cols.join(','),...VIEW.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='refund_exceptions.csv';a.click()};
 
-function loadSample(n){const s=SAMPLES[n];$('#iSender').value=s.sender;$('#iChannel').value=s.channel;$('#iDate').value=s.date;$('#iText').value=s.text}
+/* intake */
+function loadSample(n){
+  const s=SAMPLES[n],sel=$('#iSender');
+  // the sample's agent only exists in the original workbook; with other data keep the first agent instead of a blank dropdown
+  if([...sel.options].some(o=>o.value===s.sender))sel.value=s.sender;else if(sel.options.length)sel.selectedIndex=0;
+  // keep the sample's date only when it is near the loaded data, otherwise use the data's snapshot so the duplicate check is meaningful
+  const near=DATA&&Math.abs(Date.parse(DATA.snapshot)-Date.parse(s.date))<=45*864e5;
+  $('#iChannel').value=s.channel;$('#iDate').value=near||!DATA?s.date:DATA.snapshot;$('#iText').value=s.text;
+}
 $$('.samples button').forEach(b=>b.onclick=()=>loadSample(+b.dataset.s));
+// Sanity-checks what the agent wrote against the loaded workbook. Returns warnings; never blocks the ticket.
+const lev1=(a,b)=>a.length===b.length&&[...a].filter((ch,i)=>ch!==b[i]).length===1;
+function checkIntake(x,sender,end){
+  const items=[];let routeUnknown=false,replyExtra='';
+  if(x.route){
+    const parts=x.route.split('-'),bad=parts.filter(c=>!DATA.codes.has(c));
+    if(bad.length){
+      routeUnknown=true;
+      const fix=parts.map(c=>DATA.codes.has(c)?c:([...DATA.codes].find(k=>lev1(k,c))||c));
+      const guess=fix.every(c=>DATA.codes.has(c))?fix.join('-'):null;
+      items.push(`Route ${x.route}: ${bad.join(' and ')} ${bad.length>1?'are':'is'} not an airport code in your workbook.`+(guess?` Did the agent mean ${guess}?`:''));
+      replyExtra=x.language==='hinglish'?` Route confirm kar dijiye, ${x.route} hamare records mein nahi mila.`:` Could you confirm the route? We could not find ${x.route} in our records.`;
+    }else if(!DATA.pairs.has(x.route)){
+      routeUnknown=true;
+      items.push(`No ticket in your workbook uses the route ${x.route}.`);
+    }
+  }
+  if(x.days_waiting!=null&&x.days_waiting>180)items.push(`The message says ${x.days_waiting} days of waiting, which is unusually long. Check the message.`);
+  const gap=Math.round(Math.abs(end-Date.parse(DATA.snapshot))/864e5);
+  if(gap>60)items.push(`The message date is ${gap} days from the workbook snapshot (${DATA.snapshot}). The duplicate check looks 21 days back from the message date, so it may find nothing.`);
+  const text=$('#iText').value.toLowerCase(),other=DATA.agents.filter(n=>n!==sender&&n.length>3&&text.includes(n.toLowerCase()));
+  if(other.length)items.push(`The message mentions ${other.join(', ')}, but the sender is ${sender}.`);
+  return {items,routeUnknown,replyExtra,html:items.length?`<div class="warn"><b>Check before sending</b><ul>${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`:''};
+}
+$('#iClear').onclick=()=>{$('#iText').value='';$('#iOut').innerHTML=IN_EMPTY;$('#iText').focus()};
 $('#iGo').onclick=async()=>{
   const out=$('#iOut'),btn=$('#iGo');btn.disabled=true;btn.textContent='Working…';
   try{
-    if(!DATA)throw new Error('Load the workbook first (upload bar above).');
+    if(!DATA)throw new Error('Load a workbook first.');
+    if($('#iText').value.trim().length<5)throw new Error('Paste the agent\'s message first.');
+    if(!$('#iDate').value||isNaN(Date.parse($('#iDate').value)))throw new Error('Pick the date the message was sent.');
     const sender=$('#iSender').value,tid='RF-'+(DATA.maxId+1);
     const r=await post('api/intake',{sender,channel:$('#iChannel').value,ticketId:tid,text:$('#iText').value});
-    const x=r.extracted,end=Date.parse($('#iDate').value),dups=!x.route?[]:DATA.tickets.filter(t=>t.agent===sender&&t.route===x.route&&Date.parse(t.req)<=end&&Date.parse(t.req)>=end-21*864e5).map(t=>({id:t.id,requested:t.req,support_status:t.support_status,finance_status:t.finance_status}));
-    out.innerHTML=`<h2>Ticket ${esc(r.ticket_id)} <span class="badge ${r.status==='Logged'?'':'Medium'}" style="${r.status==='Logged'?'background:#e8f6ee;color:#17653f':''}">${esc(r.status)}</span></h2>
-    <div class="mode">Read by: ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
-    <dl class="kv" style="margin-top:10px"><dt>Summary</dt><dd>${esc(x.summary)||'—'}</dd><dt>Intent</dt><dd>${esc(x.intent)}</dd><dt>Route</dt><dd>${esc(x.route)||'<span class="note">not found</span>'}</dd><dt>Waiting</dt><dd>${x.days_waiting==null?'<span class="note">not stated</span>':x.days_waiting+' days'}</dd><dt>Urgency</dt><dd>${esc(x.urgency)}${x._urgency_rule?' <span class="note">(raised by the 7+ day rule)</span>':''}</dd><dt>Language</dt><dd>${esc(x.language)}</dd>
+    const x=r.extracted,end=Date.parse($('#iDate').value),chk=checkIntake(x,sender,end),dups=!x.route||chk.routeUnknown?[]:DATA.tickets.filter(t=>t.agent===sender&&t.route===x.route&&Date.parse(t.req)<=end&&Date.parse(t.req)>=end-21*864e5).map(t=>({id:t.id,requested:t.req,support_status:t.support_status,finance_status:t.finance_status}));
+    out.innerHTML=`<h2>Ticket ${esc(r.ticket_id)} <span class="badge ${r.status==='Logged'?'ok':'Medium'}">${esc(r.status)}</span>${chk.items.length?' <span class="badge High">Needs a look</span>':''}</h2>
+    <div class="mode">Read by ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
+    ${chk.html}<dl class="kv" style="margin-top:12px"><dt>Summary</dt><dd>${esc(x.summary)||'—'}</dd><dt>Intent</dt><dd>${esc(x.intent)}</dd><dt>Route</dt><dd>${esc(x.route)||'<span class="note">not found</span>'}</dd><dt>Waiting</dt><dd>${x.days_waiting==null?'<span class="note">not stated</span>':x.days_waiting+' days'}</dd><dt>Urgency</dt><dd>${esc(x.urgency)}${x._urgency_rule?' <span class="note">(raised by the 7+ day rule)</span>':''}</dd><dt>Language</dt><dd>${esc(x.language)}</dd>
     <dt>Still missing</dt><dd>${x.missing_info.length?x.missing_info.map(m=>`<span class="tag">${esc(m.replace('_',' '))}</span>`).join(''):'nothing'}</dd>
-    <dt>Possible duplicates</dt><dd>${dups.length?dups.map(d=>`<span class="tag">${esc(d.id)} · ${esc(d.requested)} · ${esc(d.support_status)}/${esc(d.finance_status||'no Finance row')}</span>`).join(''):'none, safe to open a new ticket'}</dd></dl>
-    <label>Draft reply (edit, then copy into email or WhatsApp)</label><textarea id="iReply" rows="5">${esc(r.reply)}</textarea>
-    <div style="margin-top:8px"><button class="btn ghost" id="iCopy">Copy reply</button></div>
-    <div class="two" style="margin-top:14px"><div><h2>Gemini handled</h2><div class="note">${r.who_did_what.gemini.length?r.who_did_what.gemini.map(esc).join(', '):'nothing this time (no key or Gemini unavailable)'}</div></div><div><h2>Code handled</h2><div class="note">${r.who_did_what.code.map(esc).join(', ')}</div></div></div>`;
-    $('#iCopy').onclick=e=>copy($('#iReply'),e.target);
+    <dt>Possible duplicates</dt><dd>${dups.length?dups.map(d=>`<span class="tag">${esc(d.id)}, ${esc(d.requested)}, ${esc(d.support_status)}/${esc(d.finance_status||'no Finance row')}</span>`).join(''):(chk.routeUnknown?'not checked, the route is not in your data':'none, safe to open a new ticket')}</dd></dl>
+    <label for="iReply">Draft reply (edit, then copy into email or WhatsApp)</label><textarea id="iReply" rows="5">${esc(r.reply+chk.replyExtra)}</textarea>
+    <div class="btnrow"><button class="btn ghost" id="iCopy" type="button">${icon('copy')}Copy reply</button></div>`;
+    $('#iCopy').onclick=e=>copy($('#iReply'),e.currentTarget);
   }catch(e){out.innerHTML=`<div class="warn">${esc(e.message)}</div>`}
-  btn.disabled=false;btn.textContent='Triage';
+  btn.disabled=false;btn.textContent='Triage message';
 };
 
-function drawPick(){const q=$('#dSearch').value.toLowerCase();const rows=EX.filter(r=>!q||(r.id+' '+r.agent).toLowerCase().includes(q)).slice(0,300);$('#dPick').innerHTML=rows.map(r=>`<option value="${esc(r.id)}|${esc(r.issue)}">${esc(r.id)} · ${esc(r.agent)} · ${esc(ISSUE[r.issue]||r.issue)} · ${esc(r.severity)}</option>`).join('')}
+/* drafter */
+function drawPick(){const q=$('#dSearch').value.toLowerCase();const rows=EX.filter(r=>!q||(r.id+' '+r.agent).toLowerCase().includes(q)).slice(0,300);$('#dPick').innerHTML=rows.length?rows.map(r=>`<option value="${esc(r.id)}|${esc(r.issue)}">${esc(r.id)}, ${esc(r.agent)}, ${esc(ISSUE[r.issue]||r.issue)}, ${esc(r.severity)}</option>`).join(''):'<option disabled>No exceptions to show</option>'}
 $('#dSearch').oninput=drawPick;
+$('#dClear').onclick=()=>{$('#dSearch').value='';drawPick();$('#dOut').innerHTML=D_EMPTY};
 $('#dGo').onclick=async()=>{
   const v=$('#dPick').value;if(!v){$('#dOut').innerHTML='<div class="warn">Pick an exception first.</div>';return}
   const [id,issue]=v.split('|'),btn=$('#dGo'),out=$('#dOut');btn.disabled=true;btn.textContent='Drafting…';
   try{
     const r=await post('api/draft',{row:EX.find(x=>x.id===id&&x.issue===issue)}),f=r.facts;
-    out.innerHTML=`<h2>Draft for ${esc(f.agent)} · ${esc(f.id)}</h2><div class="mode">Written by: ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
-    <textarea id="dMsg" rows="6">${esc(r.message)}</textarea><div style="margin:8px 0 14px"><button class="btn ghost" id="dCopy">Copy message</button></div>
+    out.innerHTML=`<h2>Draft for ${esc(f.agent)}, ${esc(f.id)}</h2><div class="mode">Written by ${esc(r.mode)}</div>${r.warning?`<div class="warn">${esc(r.warning)}</div>`:''}
+    <textarea id="dMsg" rows="6" style="margin-top:10px">${esc(r.message)}</textarea><div class="btnrow" style="margin-bottom:16px"><button class="btn ghost" id="dCopy" type="button">${icon('copy')}Copy message</button></div>
     <h2>Facts the draft is based on (check before sending)</h2>
     <dl class="kv"><dt>Route</dt><dd>${esc(f.route)}</dd><dt>Issue</dt><dd>${esc(ISSUE[f.issue]||f.issue)}</dd><dt>Amount</dt><dd>${inr(f.amount_inr)}</dd><dt>Support status</dt><dd>${esc(f.support_status)||'—'}</dd><dt>Finance status</dt><dd>${esc(f.finance_status)||'—'}</dd><dt>Open for</dt><dd>${esc(f.days_open)} days</dd></dl>`;
-    $('#dCopy').onclick=e=>copy($('#dMsg'),e.target);
+    $('#dCopy').onclick=e=>copy($('#dMsg'),e.currentTarget);
   }catch(e){out.innerHTML=`<div class="warn">${esc(e.message)}</div>`}
   btn.disabled=false;btn.textContent='Draft update for the agent';
 };
-fetch('api/status').then(r=>r.json()).then(st=>{const c=$('#aichip');if(st.gemini){c.textContent='AI: Gemini on ('+st.model+')';c.classList.add('on')}else{c.textContent='AI: off, using rule-based fallback'}}).catch(()=>{$('#aichip').textContent='AI: off (API not running)'});
-function run(buf,name){
+
+/* AI status chip */
+fetch('api/status').then(r=>r.json()).then(st=>{const c=$('#aichip');if(st.gemini){c.textContent='Gemini on ('+st.model+')';c.classList.add('on')}else{c.textContent='AI off, using rules'}}).catch(()=>{$('#aichip').textContent='AI off, API not running'});
+
+/* upload */
+let busy=false;
+async function run(buf,name,fast){
+  if(busy)return;busy=true;
   const st=$('#upStatus');
+  // show skeleton placeholders while the file is read and matched, and let the browser paint them first
+  document.body.dataset.state='loading';
+  $('#upTitle').textContent=name;st.className='note';st.innerHTML='<span class="spin"></span>Reading '+esc(name)+' and matching Support to Finance…';
+  $$('.drop button,.drop input').forEach(x=>x.disabled=true);
+  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,fast?150:700)));
   try{
     if(!window.XLSX)throw new Error('The Excel reader did not load. Check your internet connection and refresh.');
     const res=Recon.analyze(XLSX,buf,$('#snapIn').value||null);
     lastBuf=buf;lastName=name;setData(res);
-    st.className='ok';st.textContent='✓ '+name+': '+res.tickets.length+' tickets, '+res.exceptions.length+' exceptions. Read in your browser only.';
-  }catch(e){st.className='bad';st.textContent='Could not read this file. '+e.message}
+    $('#upTitle').textContent=name;$('#upBtn').textContent='Replace file';
+    st.className='good';st.textContent=res.tickets.length+' tickets, '+res.exceptions.length+' exceptions, snapshot '+res.snapshot+'. Read in your browser only.';
+  }catch(e){
+    // keep whatever was loaded before; a bad file never wipes the current results
+    document.body.dataset.state=DATA?'ready':'empty';$('#upTitle').textContent=DATA?lastName:'Refund workbook';
+    st.className='bad';st.textContent='Could not read this file. '+e.message;
+  }finally{busy=false;$$('.drop button,.drop input').forEach(x=>x.disabled=false);$('#file').value=''}
 }
+$$('.js-upload').forEach(b=>b.onclick=()=>$('#file').click());
+$$('.js-sample').forEach(b=>b.onclick=async()=>{try{run(await (await fetch('sample/BharatTrip_Refund_Data.xlsx')).arrayBuffer(),'Sample workbook')}catch(e){const st=$('#upStatus');st.className='bad';st.textContent='Could not load the sample.'}});
 $('#file').onchange=async e=>{const f=e.target.files[0];if(f)run(await f.arrayBuffer(),f.name)};
-$('#sample').onclick=async()=>{try{run(await (await fetch('sample/BharatTrip_Refund_Data.xlsx')).arrayBuffer(),'sample workbook')}catch(e){$('#upStatus').textContent='Could not load the sample.'}};
-$('#snapIn').onchange=()=>{if(lastBuf)run(lastBuf,lastName)};
+$('#snapIn').onchange=()=>{if(lastBuf)run(lastBuf,lastName,true)};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',async e=>{const f=e.dataTransfer.files[0];if(f)run(await f.arrayBuffer(),f.name)});
+
+$('#skel').innerHTML='<div class="kpis">'+'<div class="card"><div class="sk" style="height:12px;width:62%"></div><div class="sk" style="height:28px;width:38%;margin:12px 0 10px"></div><div class="sk" style="height:10px;width:50%"></div></div>'.repeat(4)+'</div><div class="card" style="margin-bottom:14px"><div class="sk" style="height:14px;width:30%;margin-bottom:16px"></div>'+'<div class="sk" style="height:12px;margin-bottom:12px"></div>'.repeat(3)+'</div><div class="scroll" style="padding:14px 16px">'+'<div class="sk" style="height:14px;margin-bottom:16px"></div>'.repeat(8)+'</div>';
+$('#iOut').innerHTML=IN_EMPTY;$('#dOut').innerHTML=D_EMPTY;
 </script>
 </body>
 </html>
