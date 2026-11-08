@@ -3,9 +3,6 @@
   "version": "1.0.0",
   "description": "Refund control tower: reconciles Support and Finance refund sheets, triages agent messages with Gemini, drafts status updates.",
   "private": true,
-  "scripts": {
-    "dev": "vercel dev"
-  },
   "engines": {
     "node": ">=18"
   }
