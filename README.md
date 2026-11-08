@@ -2,7 +2,7 @@
 
 A small web app for BharatTrip's refund problem. Support and Finance each keep their own refund spreadsheet and the two disagree. This app reads both, finds the refunds that are broken, says who should fix each one today, triages messy agent messages, and drafts status updates for a person to send.
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** [refund-control-tower.vercel.app](https://refund-control-tower.vercel.app)
 
 **How to view it (one line):** open the live link, click **Use sample data**, then try the three tabs. Or run it locally with the steps under [Run locally](#run-locally).
 
@@ -18,21 +18,21 @@ Built for the BharatTrip AI Operations Associate take-home. The write-up explain
 
 ## What it does
 
-| Tab | What you get |
-|---|---|
-| **Exceptions** | Upload the workbook. Support and Finance are matched on ticket ID and every mismatch is ranked by severity, with an owner, an age and a next action. Filter, search and download as CSV. |
-| **Intake agent** | Paste an email or WhatsApp message (English or Hinglish). You get a ticket ID, the extracted details, what is still missing, a duplicate check against existing tickets, and a draft reply in the sender's language. |
-| **Update drafter** | Pick an exception and get a short plain-language update for the agent. A person edits it and copies it into email or WhatsApp. Nothing is sent automatically. |
+| Tab                | What you get                                                                                                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Exceptions**     | Upload the workbook. Support and Finance are matched on ticket ID and every mismatch is ranked by severity, with an owner, an age and a next action. Filter, search and download as CSV.                             |
+| **Intake agent**   | Paste an email or WhatsApp message (English or Hinglish). You get a ticket ID, the extracted details, what is still missing, a duplicate check against existing tickets, and a draft reply in the sender's language. |
+| **Update drafter** | Pick an exception and get a short plain-language update for the agent. A person edits it and copies it into email or WhatsApp. Nothing is sent automatically.                                                        |
 
 ## Who does what: AI or code
 
-| Job | Done by | Why |
-|---|---|---|
-| Clean both sheets, match them, flag and rank exceptions | Code, no AI (`public/recon.js`) | Matching money to tickets must be exact and repeatable. |
-| Read a messy message: intent, route, days waited, missing details, urgency guess, one-line summary | Gemini (`api/intake.js`) | Free text in two languages is what a model is good at. |
-| Wording of the update to the agent | Gemini, with a template fallback (`api/draft.js`) | Tone matters, facts must not change. |
-| Ticket ID, duplicate check, checking Gemini's output, "7+ days waiting means high urgency", route check | Code (`api/_lib/rules.js`, `public/index.html`) | Gemini's output is never trusted until code has checked it. |
-| Sending messages, approvals, declines | A person | Money decisions stay human. |
+| Job                                                                                                     | Done by                                           | Why                                                         |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
+| Clean both sheets, match them, flag and rank exceptions                                                 | Code, no AI (`public/recon.js`)                   | Matching money to tickets must be exact and repeatable.     |
+| Read a messy message: intent, route, days waited, missing details, urgency guess, one-line summary      | Gemini (`api/intake.js`)                          | Free text in two languages is what a model is good at.      |
+| Wording of the update to the agent                                                                      | Gemini, with a template fallback (`api/draft.js`) | Tone matters, facts must not change.                        |
+| Ticket ID, duplicate check, checking Gemini's output, "7+ days waiting means high urgency", route check | Code (`api/_lib/rules.js`, `public/index.html`)   | Gemini's output is never trusted until code has checked it. |
+| Sending messages, approvals, declines                                                                   | A person                                          | Money decisions stay human.                                 |
 
 If there is no API key, or Gemini is down, rate-limited or rejects the key, everything still works with rule-based fallbacks. The page says which mode produced each result and why.
 
@@ -40,11 +40,11 @@ If there is no API key, or Gemini is down, rate-limited or rejects the key, ever
 
 Upload an `.xlsx` with these tabs and columns. Capital letters and stray spaces in headers are tolerated.
 
-| Tab | Columns |
-|---|---|
-| `Support_Tracker` | Ticket ID, Agent, Route, Refund Amount (INR), Request Date, Last Updated, Status, Handled By |
+| Tab               | Columns                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Support_Tracker` | Ticket ID, Agent, Route, Refund Amount (INR), Request Date, Last Updated, Status, Handled By                                   |
 | `Finance_Tracker` | Ref No, Agent Name, Sector, Amount Paid (INR), Deduction (INR), Received On, Processed On, Payout Status, Approved By, Remarks |
-| `Escalations` | Escalation ID, Raised On, Related Ticket / Ref, Agent / Team, Complaint, Status, Days Open |
+| `Escalations`     | Escalation ID, Raised On, Related Ticket / Ref, Agent / Team, Complaint, Status, Days Open                                     |
 
 If a tab or column is missing, the page tells you exactly which one. The file is read inside your browser and is never uploaded to a server.
 
@@ -54,15 +54,15 @@ If a tab or column is missing, the page tells you exactly which one. The file is
 
 ### Exception types
 
-| Issue | Severity | Meaning |
-|---|---|---|
-| Closed, never reached Finance | Critical | Support closed it, Finance has no record. |
-| Closed, but Finance declined | Critical | The agent was told it was done, but it was declined. |
-| Stuck on hold / at approval | High or Critical | Pending in Finance for 5+ days (3+ days if above 20,000 INR). |
-| Closed, not paid yet | High | Closed in Support, still pending payout in Finance. |
-| Declined, Support unaware | High | Finance declined while Support still shows it as in progress. |
-| Paid less than quoted | High (unexplained) or Medium (deduction logged) | Support and Finance amounts differ. |
-| In Finance, no ticket | Medium | Finance paid something Support never logged. |
+| Issue                         | Severity                                        | Meaning                                                       |
+| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+| Closed, never reached Finance | Critical                                        | Support closed it, Finance has no record.                     |
+| Closed, but Finance declined  | Critical                                        | The agent was told it was done, but it was declined.          |
+| Stuck on hold / at approval   | High or Critical                                | Pending in Finance for 5+ days (3+ days if above 20,000 INR). |
+| Closed, not paid yet          | High                                            | Closed in Support, still pending payout in Finance.           |
+| Declined, Support unaware     | High                                            | Finance declined while Support still shows it as in progress. |
+| Paid less than quoted         | High (unexplained) or Medium (deduction logged) | Support and Finance amounts differ.                           |
+| In Finance, no ticket         | Medium                                          | Finance paid something Support never logged.                  |
 
 The 20,000 INR sign-off limit and the 5-day "stuck" rule are assumptions. Change `APPROVAL_THRESHOLD` and `STUCK_DAYS` at the top of `public/recon.js`.
 
@@ -94,11 +94,11 @@ Check `http://localhost:3000/api/status`. It shows whether a key is present and 
 
 ### Settings
 
-| Variable | Default | Notes |
-|---|---|---|
-| `GEMINI_API_KEY` | none | Required for AI. Never put it in code or in the browser. |
-| `GEMINI_MODEL` | `gemini-3.5-flash` | Check Google AI Studio for models available on your key. |
-| `GEMINI_FALLBACK_MODEL` | empty | Tried last if the main model keeps failing, for example a lighter model. |
+| Variable                | Default            | Notes                                                                    |
+| ----------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `GEMINI_API_KEY`        | none               | Required for AI. Never put it in code or in the browser.                 |
+| `GEMINI_MODEL`          | `gemini-3.5-flash` | Check Google AI Studio for models available on your key.                 |
+| `GEMINI_FALLBACK_MODEL` | empty              | Tried last if the main model keeps failing, for example a lighter model. |
 
 ## Deploy on Vercel
 
@@ -109,14 +109,14 @@ Check `http://localhost:3000/api/status`. It shows whether a key is present and 
 
 ## Troubleshooting
 
-| What you see | What it means |
-|---|---|
-| Chip says "AI off, using rules" | No key was found. Add it and restart `vercel dev`. |
-| "Gemini rejected the API key (401)" | The key is wrong, expired or not enabled. Make a new one in AI Studio. |
-| "Gemini does not know the model (404)" | Fix `GEMINI_MODEL`. |
-| "Gemini is unavailable (503)" | Google is overloaded. The app retries, then falls back. Try again, or set a lighter `GEMINI_FALLBACK_MODEL`. |
-| "Gemini rate limit reached (429)" | Free tier limit. Wait a minute. |
-| "Could not read this file" | The message names the missing tab or column. |
+| What you see                           | What it means                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Chip says "AI off, using rules"        | No key was found. Add it and restart `vercel dev`.                                                           |
+| "Gemini rejected the API key (401)"    | The key is wrong, expired or not enabled. Make a new one in AI Studio.                                       |
+| "Gemini does not know the model (404)" | Fix `GEMINI_MODEL`.                                                                                          |
+| "Gemini is unavailable (503)"          | Google is overloaded. The app retries, then falls back. Try again, or set a lighter `GEMINI_FALLBACK_MODEL`. |
+| "Gemini rate limit reached (429)"      | Free tier limit. Wait a minute.                                                                              |
+| "Could not read this file"             | The message names the missing tab or column.                                                                 |
 
 ## Limits
 
