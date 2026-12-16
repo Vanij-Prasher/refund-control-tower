@@ -398,7 +398,7 @@ function checkIntake(x,sender,end){
       routeUnknown=true;
       const fix=parts.map(c=>DATA.codes.has(c)?c:([...DATA.codes].find(k=>lev1(k,c))||c));
       const guess=fix.every(c=>DATA.codes.has(c))?fix.join('-'):null;
-      items.push(`Route ${x.route}: ${bad.join(' and ')} ${bad.length>1?'are':'is'} not an airport code in your workbook.`+(guess?` Did the agent mean ${guess}?`:''));
+      items.push(`Route ${x.route}: ${bad.join(' and ')} ${bad.length>1?'are not airport codes':'is not an airport code'} in your workbook.`+(guess?` Did the agent mean ${guess}?`:''));
       replyExtra=x.language==='hinglish'?` Route confirm kar dijiye, ${x.route} hamare records mein nahi mila.`:` Could you confirm the route? We could not find ${x.route} in our records.`;
     }else if(!DATA.pairs.has(x.route)){
       routeUnknown=true;

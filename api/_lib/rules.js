@@ -16,11 +16,15 @@ const CHECKLIST_HI = {
   passenger_name: 'passenger ka naam',
 };
 
+// a month name only counts as a date when a day number sits next to it, so "may" or "marked" alone do not
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DATE_RE = new RegExp(`\\d{1,2}[\\/\\-.]\\d{1,2}|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b|\\b${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?\\b|\\b(?:today|yesterday|kal)\\b`, 'i');
+
 function missingFromText(text) {
   const miss = [];
   if (!ROUTE_RE.test(text)) miss.push('route');
   if (!/\b(RF[- ]?\d{3,5}|[A-Z0-9]{6})\b/.test(text) || /(no|don't have any|dont have any)\s+(a\s+)?reference/i.test(text)) miss.push('booking_reference');
-  if (!/\d{1,2}[\/\-.]\d{1,2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\btoday|yesterday|kal\b/i.test(text)) miss.push('cancellation_date');
+  if (!DATE_RE.test(text)) miss.push('cancellation_date');
   miss.push('passenger_name');
   return miss;
 }
@@ -81,14 +85,14 @@ function applyRules(x) {
 }
 
 const TEMPLATES = {
-  CLOSED_NEVER_REACHED_FINANCE: 'Hi {agent}, sorry for the wait on refund {id} ({route}). It was marked complete on our side before it reached payments. It has been re-sent today and we will confirm the payout date.',
-  CLOSED_BUT_NOT_PAID: 'Hi {agent}, refund {id} ({route}) is approved on our side but the payout has not gone out yet. We are chasing it today and will confirm.',
+  CLOSED_NEVER_REACHED_FINANCE: 'Hi {agent}, sorry for the wait on refund {id} ({route}). It was marked complete on our side before it reached payments. We are re-sending it to payments and will confirm the status.',
+  CLOSED_BUT_NOT_PAID: 'Hi {agent}, refund {id} ({route}) is still waiting for payout, although our ticket was marked closed. We are chasing it today and will confirm.',
   CLOSED_BUT_DECLINED: 'Hi {agent}, we told you refund {id} ({route}) was done, but payments have declined it. That should not have been communicated as done. Someone will call you with the reason.',
   DECLINED_SUPPORT_UNAWARE: 'Hi {agent}, refund {id} ({route}) was declined. We are confirming the reason and will send it to you in writing.',
-  STUCK_APPROVAL: 'Hi {agent}, refund {id} ({route}) is waiting on an internal sign-off. We have escalated it and will update you by tomorrow.',
+  STUCK_APPROVAL: 'Hi {agent}, refund {id} ({route}) is waiting on an internal sign-off. We are following it up and will update you.',
   STUCK_ON_HOLD: 'Hi {agent}, refund {id} ({route}) is on hold while we confirm details. We will update you by tomorrow.',
-  SHORT_PAY: 'Hi {agent}, the payout for refund {id} ({route}) was lower than the amount first quoted because a deduction was applied by payments. We are confirming the breakdown and will send it to you.',
-  FINANCE_ONLY_NO_TICKET: 'Hi {agent}, we found refund {id} ({route}) in our payments records and have now linked it to a ticket. We will confirm the status shortly.',
+  SHORT_PAY: 'Hi {agent}, the payout for refund {id} ({route}) was lower than the amount first quoted. We are checking why and will send you the breakdown.',
+  FINANCE_ONLY_NO_TICKET: 'Hi {agent}, we found refund {id} ({route}) in our payments records and are linking it to a ticket. We will confirm the status shortly.',
   default: 'Hi {agent}, an update on refund {id} ({route}): we are looking into it and will confirm shortly.',
 };
 const fill = (t, r) => t.replace(/\{(\w+)\}/g, (_, k) => r[k] ?? '');

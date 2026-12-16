@@ -1,142 +1,108 @@
 # Refund control tower
 
-A small web app for BharatTrip's refund problem. Support and Finance each keep their own refund spreadsheet and the two disagree. This app reads both, finds the refunds that are broken, says who should fix each one today, triages messy agent messages, and drafts status updates for a person to send.
+Live app: https://refund-control-tower.vercel.app (open it and click "Use sample data")
+Code: https://github.com/Vanij-Prasher/refund-control-tower
 
-**Live demo:** [refund-control-tower.vercel.app](https://refund-control-tower.vercel.app)
+This is my prototype for the BharatTrip refund problem. Support and Finance each keep their own spreadsheet, and refunds fall into the gap between them. The app reads both sheets, matches them on ticket ID, and lists the refunds that are broken, with who should fix each one and what to do next. It can also read a messy agent message and draft a reply, and write a short status update for an agent. The data is synthetic.
 
-**How to view it (one line):** open the live link, click **Use sample data**, then try the three tabs. Or run it locally with the steps under [Run locally](#run-locally).
+## The three tabs
 
-Built for the BharatTrip AI Operations Associate take-home. The write-up explains the diagnosis (closed tickets that never reached Finance, stalled sign-offs, unexplained deductions, requests with no ticket); this app is the working prototype for the reconciliation, intake and update-drafting slice of the solution.
+**Exceptions.** Every refund where the two sheets disagree, ranked by severity, with an owner, an age in days and a next action. You can filter, search and download the list as CSV.
 
-## Try it in two minutes
+**Intake agent.** Paste an email or WhatsApp message, in English or Hinglish. The app pulls out the route, how long the agent has waited, how urgent it is and what details are missing. It checks whether a similar ticket already exists, gives the message a ticket ID, and drafts a reply that asks for whatever is missing.
 
-1. Click **Use sample data** to load the bundled BharatTrip workbook. You should see 187 exceptions, 69 of them closed tickets that never reached Finance.
-2. Open **Intake agent** and click each sample: the Peak Journeys email, the Nomad Travel WhatsApp message in Hinglish, and the vague message. Check the extracted route, waiting time, missing details and the drafted reply.
-3. Edit the message and change a route code, for example `DEL-DXB` to `DEL-DXA`. The page warns that `DXA` is not in the workbook and suggests `DEL-DXB`.
-4. Open **Update drafter**, pick an exception and read the draft. Every draft lists the facts it was built from so a person can check it before sending.
-5. Optional: upload your own workbook with the same tabs and columns to see the tool run on different data.
+**Update drafter.** Pick an exception and get a short, plain message for the agent. A person reads it, edits it and copies it into email or WhatsApp. Nothing is sent automatically.
 
-## What it does
+To use it, upload the refund workbook or click "Use sample data". The file is read in your browser and is never sent to a server. "As of" is optional: it sets the date that ages are counted from, and if you leave it empty the latest request date in the file is used. "Clear data" takes you back to the start.
 
-| Tab                | What you get                                                                                                                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Exceptions**     | Upload the workbook. Support and Finance are matched on ticket ID and every mismatch is ranked by severity, with an owner, an age and a next action. Filter, search and download as CSV.                             |
-| **Intake agent**   | Paste an email or WhatsApp message (English or Hinglish). You get a ticket ID, the extracted details, what is still missing, a duplicate check against existing tickets, and a draft reply in the sender's language. |
-| **Update drafter** | Pick an exception and get a short plain-language update for the agent. A person edits it and copies it into email or WhatsApp. Nothing is sent automatically.                                                        |
+## What the AI does and what it does not
 
-## Who does what: AI or code
+I kept the money matching in plain code, because matching refunds to tickets has to be exact and repeatable. That is `public/recon.js`.
 
-| Job                                                                                                     | Done by                                           | Why                                                         |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
-| Clean both sheets, match them, flag and rank exceptions                                                 | Code, no AI (`public/recon.js`)                   | Matching money to tickets must be exact and repeatable.     |
-| Read a messy message: intent, route, days waited, missing details, urgency guess, one-line summary      | Gemini (`api/intake.js`)                          | Free text in two languages is what a model is good at.      |
-| Wording of the update to the agent                                                                      | Gemini, with a template fallback (`api/draft.js`) | Tone matters, facts must not change.                        |
-| Ticket ID, duplicate check, checking Gemini's output, "7+ days waiting means high urgency", route check | Code (`api/_lib/rules.js`, `public/index.html`)   | Gemini's output is never trusted until code has checked it. |
-| Sending messages, approvals, declines                                                                   | A person                                          | Money decisions stay human.                                 |
+Gemini is used for two things: reading free-form messages (intake) and wording the agent updates. Everything it returns is checked by code before it is shown:
 
-If there is no API key, or Gemini is down, rate-limited or rejects the key, everything still works with rule-based fallbacks. The page says which mode produced each result and why.
+- Intake fields are validated one by one, and a route is only accepted if its first airport code really appears in the message.
+- An agent update is thrown out, and a template used instead, if it leaves out the ticket ID or contains a number that is not in the data.
+- Any wait of 7 days or more is set to high urgency by code, whatever Gemini guessed.
+- If there is no key, or Gemini is down, busy or slow, the app falls back to rules and templates. Each result says which one produced it.
+
+People still decide on sending messages, and on approving or declining refunds.
+
+After a message is triaged, the page also compares it with your workbook and shows "Check before sending" if something looks wrong: an airport code that is not in the data (it suggests the likely fix, for example DEL-DXB for DEL-DXA), a route no ticket uses, a wait over 180 days, a message date far from the data, or a message that names a different agent from the one selected. The ticket is still logged.
+
+## How exceptions are decided
+
+Rows are matched on a cleaned ticket ID. One ticket can raise more than one exception.
+
+- **Closed, never reached Finance** (Critical): Support says Closed and Finance has no row.
+- **Closed, not paid yet** (High): Support says Closed and Finance says Pending Payout.
+- **Closed, but Finance declined** (Critical): Support says Closed and Finance says Declined.
+- **Declined, Support unaware** (High): Support still has it Working or Escalated and Finance has declined.
+- **Stuck at approval or on hold** (High, Critical after 14 days): Pending Payout for 5 or more days, or 3 or more days when the amount is above 20,000. It counts as an approval case when the amount is large or the remark mentions approval or sign-off. Owner is the Finance approver.
+- **Paid less than quoted** (Medium if the logged deduction explains the gap, otherwise High).
+- **In Finance, no ticket** (Medium): Finance has a refund that Support never logged.
+
+Cleaning that happens automatically: ticket IDs written in different ways become RF-1234, dates typed as text are read day first, agent names are merged across spelling and spacing, amounts typed as text are read as numbers, and duplicate rows are removed (for duplicate Support rows the Closed one is kept and the conflict is counted).
+
+Two numbers are my assumptions: the 20,000 sign-off limit and the 5-day "stuck" rule. I inferred both from the data. They are at the top of `public/recon.js` if the business wants different values.
 
 ## The workbook
 
-Upload an `.xlsx` with these tabs and columns. Capital letters and stray spaces in headers are tolerated.
+It needs three tabs with these columns. Capital letters and extra spaces in the headers are fine, and extra columns are ignored. If a tab or column is missing, the page says exactly which one.
 
-| Tab               | Columns                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `Support_Tracker` | Ticket ID, Agent, Route, Refund Amount (INR), Request Date, Last Updated, Status, Handled By                                   |
-| `Finance_Tracker` | Ref No, Agent Name, Sector, Amount Paid (INR), Deduction (INR), Received On, Processed On, Payout Status, Approved By, Remarks |
-| `Escalations`     | Escalation ID, Raised On, Related Ticket / Ref, Agent / Team, Complaint, Status, Days Open                                     |
+- Support_Tracker: Ticket ID, Agent, Route, Refund Amount (INR), Request Date, Last Updated, Status, Handled By
+- Finance_Tracker: Ref No, Agent Name, Sector, Amount Paid (INR), Deduction (INR), Received On, Processed On, Payout Status, Approved By, Remarks
+- Escalations: Escalation ID, Raised On, Related Ticket / Ref, Agent / Team, Complaint, Status, Days Open
 
-If a tab or column is missing, the page tells you exactly which one. The file is read inside your browser and is never uploaded to a server.
+## Running it on your machine
 
-**Cleaned automatically:** ticket IDs written several ways (`RF-1234`, `rf 1234`, `RF1234`), dates typed as text (read day-first), many spellings of one agent name, duplicate Support or Finance rows, and amounts typed as text.
+You need Node 18 or newer and the Vercel CLI.
 
-**"As of" date:** ages are counted from this date. By default it is the latest date in the Support request/update and Finance received columns. Set it yourself in the upload bar to look at the data as of an earlier day.
+```
+npm i -g vercel
+cp .env.example .env.local
+vercel dev
+```
 
-### Exception types
+Put your Gemini key in `.env.local` before starting, then open the address it prints (usually http://localhost:3000). If you change `.env.local` later, stop `vercel dev` and start it again. The page loads the Excel reader and a font from the internet, so it needs a connection.
 
-| Issue                         | Severity                                        | Meaning                                                       |
-| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
-| Closed, never reached Finance | Critical                                        | Support closed it, Finance has no record.                     |
-| Closed, but Finance declined  | Critical                                        | The agent was told it was done, but it was declined.          |
-| Stuck on hold / at approval   | High or Critical                                | Pending in Finance for 5+ days (3+ days if above 20,000 INR). |
-| Closed, not paid yet          | High                                            | Closed in Support, still pending payout in Finance.           |
-| Declined, Support unaware     | High                                            | Finance declined while Support still shows it as in progress. |
-| Paid less than quoted         | High (unexplained) or Medium (deduction logged) | Support and Finance amounts differ.                           |
-| In Finance, no ticket         | Medium                                          | Finance paid something Support never logged.                  |
+Settings, all optional:
 
-The 20,000 INR sign-off limit and the 5-day "stuck" rule are assumptions. Change `APPROVAL_THRESHOLD` and `STUCK_DAYS` at the top of `public/recon.js`.
+- `GEMINI_API_KEY`: your key from Google AI Studio. Without it the app runs on rules and templates.
+- `GEMINI_MODEL`: the main model. The default is `gemini-3.5-flash`.
+- `GEMINI_FALLBACK_MODEL`: a second model to try if the main one keeps failing, for example a lighter one.
 
-## Checks on pasted messages
+The key stays on the server and never reaches the browser. Temporary Gemini errors (busy, rate limit, timeout) are retried up to three times before the fallback is used. Each visitor is limited to 20 AI calls per 10 minutes, after which the app uses rules, so a public link cannot use up the quota.
 
-The intake tab checks what was extracted against the loaded workbook and shows a **Check before sending** box. It never blocks the ticket.
+## Putting it on Vercel
 
-- **Unknown route code.** If the message says `DEL-DXA` and `DXA` is not an airport code in your workbook, you are asked if the agent meant `DEL-DXB`. The draft reply also asks the agent to confirm the route, and the duplicate check is skipped.
-- **Route not in the data.** The codes are known but no ticket uses that pair.
-- **Very long waits.** More than 180 days is flagged as unusual.
-- **Message date far from the data.** The duplicate check looks 21 days back from the message date, so a date months away would find nothing.
-- **Another agent named in the text.** The message mentions a different agent than the sender you picked.
-- **Missing details.** The ticket is still created with status "Logged, waiting for details" and the reply asks for the route, booking reference, cancellation date and passenger name, whichever are missing.
+1. Push the folder to GitHub.
+2. On vercel.com, add a new project from the repo. Set the framework to "Other" and leave the build settings empty. `vercel.json` already points to the `public` folder.
+3. In the project's Environment Variables, add `GEMINI_API_KEY` (and the two optional ones if you want them), then deploy. After changing a variable, redeploy.
+4. If the link asks you to log in to Vercel, turn off Deployment Protection for production in the project settings.
 
-## The sample message buttons
+## What is where
 
-The three "Try a sample" buttons (Peak Journeys email, Nomad WhatsApp, Vague message) fill the form from the `SAMPLES` list near the top of the script in `public/index.html`. They are the two informal requests from the brief plus one deliberately vague message. A button sets the sender, channel, date and text. If the sample's agent is not in your uploaded workbook, the first agent is used, and if the sample date is far from your data the date is set to your snapshot. You can edit any field after that, which is how you test bad values such as a mistyped route. Add your own by adding an entry to `SAMPLES` and a button with the next `data-s` number.
+- `public/index.html`: the whole front end.
+- `public/recon.js`: reads the workbook, cleans it, matches it and flags exceptions. Runs in the browser.
+- `public/sample/`: the workbook behind "Use sample data".
+- `api/intake.js`: reads a pasted message with Gemini and drafts the reply.
+- `api/draft.js`: writes an agent update for one exception.
+- `api/status.js`: tells the page whether a key is set.
+- `api/_lib/`: the Gemini call (`gemini.js`), the checks and templates (`rules.js`) and request helpers (`http.js`).
+- `_old/`: my first Python version, kept for reference. The site does not use it.
 
-## Run locally
+## If something looks wrong
 
-Needs Node 18 or newer.
-
-1. `npm i -g vercel`
-2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY`. Leave it empty to run on the rule-based fallbacks.
-3. `vercel dev`, then open the address it prints (usually http://localhost:3000).
-4. After changing `.env.local`, stop `vercel dev` with Ctrl+C and start it again.
-
-Check `http://localhost:3000/api/status`. It shows whether a key is present and which model is set. It cannot tell whether the key is valid. The first triage will tell you: a rejected key shows "Gemini rejected the API key (401)" on the page.
-
-### Settings
-
-| Variable                | Default            | Notes                                                                    |
-| ----------------------- | ------------------ | ------------------------------------------------------------------------ |
-| `GEMINI_API_KEY`        | none               | Required for AI. Never put it in code or in the browser.                 |
-| `GEMINI_MODEL`          | `gemini-3.5-flash` | Check Google AI Studio for models available on your key.                 |
-| `GEMINI_FALLBACK_MODEL` | empty              | Tried last if the main model keeps failing, for example a lighter model. |
-
-## Deploy on Vercel
-
-1. Push this folder to GitHub. `.env` and `.env.local` are git-ignored.
-2. On vercel.com choose Add New, Project, and import the repo. Framework preset: **Other**. Leave build settings empty; `vercel.json` already serves the `public` folder.
-3. Open Settings, then Environment Variables, and add `GEMINI_API_KEY` (and `GEMINI_MODEL` if needed).
-4. Deploy. Changing an environment variable needs a redeploy.
-
-## Troubleshooting
-
-| What you see                           | What it means                                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Chip says "AI off, using rules"        | No key was found. Add it and restart `vercel dev`.                                                           |
-| "Gemini rejected the API key (401)"    | The key is wrong, expired or not enabled. Make a new one in AI Studio.                                       |
-| "Gemini does not know the model (404)" | Fix `GEMINI_MODEL`.                                                                                          |
-| "Gemini is unavailable (503)"          | Google is overloaded. The app retries, then falls back. Try again, or set a lighter `GEMINI_FALLBACK_MODEL`. |
-| "Gemini rate limit reached (429)"      | Free tier limit. Wait a minute.                                                                              |
-| "Could not read this file"             | The message names the missing tab or column.                                                                 |
+- "AI off" although you added a key: restart `vercel dev`.
+- "Gemini was unavailable (503)": Google was busy. The app already retried and used its fallback. Try again later, or set `GEMINI_FALLBACK_MODEL`.
+- "Gemini was unavailable (404)": the model name is not available for your key. Check AI Studio and change `GEMINI_MODEL`.
+- "Could not read this file": the message names the missing tab or column.
 
 ## Limits
 
-- Tickets created in the intake tab are not saved anywhere. In real use they would be written to a shared refund ledger.
-- Free-tier Gemini prompts may be used by Google to improve its products. Do not paste real customer data.
-- The AI-rate limit per visitor is a speed bump kept in memory, not a hard guarantee.
-- The 20,000 INR limit and the 5-day "stuck" rule are assumptions.
-- The reconciliation runs in the browser with SheetJS loaded from a CDN, so the page needs an internet connection.
-
-## Files
-
-```
-public/index.html      the whole front end (three tabs, upload, checks)
-public/recon.js        cleaning, matching and exceptions (runs in the browser)
-public/sample/         bundled sample workbook
-api/intake.js          message triage
-api/draft.js           update drafting
-api/status.js          reports whether a key is set
-api/_lib/gemini.js     the only file that calls Gemini (retries, fallback model, error wording)
-api/_lib/rules.js      validation, templates and fallback rules
-api/_lib/http.js       request helpers and rate limit
-vercel.json            serves public/, sets function timeout
-```
+- Tickets created in the intake tab are not saved. In real use they would go into one shared ledger, and that is the biggest gap, since the real problem is two trackers that drift apart.
+- Gemini needs a real key to test. Try one message and one draft after adding yours.
+- On the free tier Google may use prompts to improve its products, so do not paste real customer data.
+- The duplicate check uses agent, route and a 21-day window. It does not use booking references.
+- The draft endpoint trusts the exception row the browser sends. That is fine for a demo, but a production version should recompute it on the server.

@@ -4,7 +4,7 @@ const { readBody, overLimit } = require('./_lib/http');
 
 const SYSTEM = `You write short status notes from a B2B travel company's refund team to a travel agent.
 Rules: at most 3 sentences, warm and plain, no jargon, no blame. Use ONLY the facts provided. Do not mention any amount, date or reason
-that is not in the facts. Do not promise a payout date. Say what happened, what we are doing, and that we will confirm.
+that is not in the facts. Do not promise a payout date. Do not say an action is already done. Say what happened, what we will do, and that we will confirm.
 Return ONLY JSON: {"message":"..."}`;
 
 module.exports = async (req, res) => {
@@ -29,12 +29,13 @@ module.exports = async (req, res) => {
       const out = res2 && res2.json;
       if (out && typeof out.message === 'string') {
         const msg = out.message.trim().slice(0, 700);
-        // guard: every 3+ digit number in the draft must come from the facts, and the ticket ID must be present
-        const allowed = JSON.stringify(facts);
-        const nums = (msg.replace(/(\d),(?=\d{3})/g, '$1').match(/\d{3,}/g)) || [];
+        // guard: every whole number in the draft must match a whole number in the facts, and the ticket ID must be present
+        const numbers = (s) => s.replace(/(\d),(?=\d)/g, '$1').match(/\d+/g) || [];
+        const allowed = new Set(Object.values(facts).flatMap((v) => numbers(String(v ?? ''))));
+        const nums = numbers(msg);
         if (!msg) warning = 'Gemini returned an empty draft, so the template was used.';
         else if (!msg.includes(row.id)) warning = 'Gemini draft left out the ticket ID, so the template was used.';
-        else if (nums.some((n) => !allowed.includes(n))) warning = 'Gemini draft contained a number that is not in the data, so the template was used.';
+        else if (nums.some((n) => !allowed.has(n))) warning = 'Gemini draft contained a number that is not in the data, so the template was used.';
         else { message = msg; mode = `gemini (${res2.model})`; }
       }
     }
